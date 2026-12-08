@@ -1,0 +1,5330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StepBoard - 疑似言語デバッガー v2.1</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --surface-0:#f1f0eb;--surface-1:#f8f7f2;--surface-2:#ffffff;
+  --text-primary:#1a1a18;--text-secondary:#5f5e5a;--text-muted:#888780;
+  --text-accent:#185fa5;--text-danger:#a32d2d;--text-warning:#854f0b;--text-success:#3b6d11;
+  --border:rgba(0,0,0,.12);--border-strong:rgba(0,0,0,.20);--border-accent:#85b7eb;
+  --bg-accent:#e6f1fb;--bg-danger:#fcebeb;--bg-success:#eaf3de;--bg-warning:#faeeda;
+  --radius:8px;--font-mono:'Consolas','Courier New',monospace;--font-sans:system-ui,sans-serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --surface-0:#1e1e1c;--surface-1:#252523;--surface-2:#2c2c2a;
+    --text-primary:#e8e6df;--text-secondary:#a8a69f;--text-muted:#666460;
+    --text-accent:#85b7eb;--text-danger:#f09595;--text-warning:#fac775;--text-success:#97c459;
+    --border:rgba(255,255,255,.10);--border-strong:rgba(255,255,255,.18);
+    --bg-accent:#042c53;--bg-danger:#501313;--bg-success:#173404;--bg-warning:#412402;
+  }
+}
+body{font-family:var(--font-sans);font-size:14px;background:var(--surface-0);color:var(--text-primary);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+h1{font-size:16px;font-weight:500;padding:10px 14px;border-bottom:0.5px solid var(--border);background:var(--surface-2);display:flex;align-items:center;gap:10px;flex-shrink:0}
+h1 span.badge{font-size:11px;font-weight:400;color:var(--text-muted);border:0.5px solid var(--border);border-radius:4px;padding:2px 7px}
+#app{display:flex;flex-direction:row;gap:0;padding:10px;flex:1;min-height:0;overflow:hidden}
+#left{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:200px;overflow:hidden;width:50%;flex-shrink:0}
+#right{display:flex;flex-direction:column;gap:0;min-height:0;min-width:200px;overflow:hidden;flex:1}
+#vars-wrap{flex:1}
+#output-wrap{height:35%}
+/* 左右リサイザー */
+#h-resizer{width:8px;cursor:col-resize;background:transparent;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin:0 4px}
+#h-resizer::after{content:'';display:block;width:4px;height:48px;background:var(--border-strong);border-radius:2px}
+#h-resizer:hover::after,#h-resizer.dragging::after{background:var(--border-accent)}
+body.h-drag{cursor:col-resize!important;user-select:none!important}
+body.v-drag{cursor:row-resize!important;user-select:none!important}
+/* 右ペイン内縦リサイザー */
+.v-resizer{height:8px;cursor:row-resize;background:transparent;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin:2px 0}
+.v-resizer::after{content:'';display:block;height:4px;width:48px;background:var(--border-strong);border-radius:2px}
+.v-resizer:hover::after,.v-resizer.dragging::after{background:var(--border-accent)}
+/* エディタ行番号 */
+#src-linenos{flex-shrink:0;width:42px;background:var(--surface-2);border-right:0.5px solid var(--border);font-family:var(--font-mono);font-size:13px;line-height:1.7;padding:10px 0;text-align:right;overflow:hidden;color:var(--text-muted);user-select:none;pointer-events:none}
+#src-linenos span{display:block;padding:0 6px}
+.panel-label{font-size:12px;color:var(--text-secondary);font-weight:500;flex-shrink:0}
+.hint{font-size:11px;color:var(--text-muted)}
+textarea{font-family:var(--font-mono);font-size:13px;background:var(--surface-1);color:var(--text-primary);resize:none;line-height:1.7;min-height:0}
+textarea:focus{outline:none}
+.controls{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+button{padding:5px 12px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);cursor:pointer;font-size:13px;font-family:var(--font-sans)}
+button:hover{background:var(--surface-1)}
+button:active{transform:scale(.98)}
+button.primary{background:var(--bg-accent);border-color:var(--border-accent);color:var(--text-accent)}
+#sample-sel{font-size:13px;padding:5px 8px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);cursor:pointer;font-family:var(--font-sans);flex:1}
+.file-btn{font-size:12px;padding:4px 10px;white-space:nowrap}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+#line-debug{position:relative;display:flex;border:0.5px solid var(--border);border-radius:var(--radius);background:var(--surface-1);overflow:hidden;min-height:60px}
+#linenos{width:36px;padding:10px 0;text-align:right;font-family:var(--font-mono);font-size:13px;line-height:1.7;color:var(--text-muted);border-right:0.5px solid var(--border);background:var(--surface-0);user-select:none;overflow:hidden;flex-shrink:0}
+#linenos div{padding:0 6px}
+#codelines{flex:1;padding:10px;font-family:var(--font-mono);font-size:13px;line-height:1.7;overflow:auto;white-space:pre;color:var(--text-primary)}
+.codeline{padding:0 4px;border-radius:3px;cursor:pointer;transition:background .1s;white-space:pre}
+.codeline:hover{background:var(--surface-0)}
+.codeline.current{background:var(--bg-accent);color:var(--text-accent)}
+.codeline.breakpoint{background:var(--bg-danger)}
+.codeline.current.breakpoint{background:var(--bg-success)}
+.codeline.err-line{background:var(--bg-danger)!important;color:var(--text-danger)!important}
+.bp-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--text-danger);margin-right:4px;vertical-align:middle}
+.no-dot{display:inline-block;width:10px;margin-right:4px}
+#vars-wrap{display:flex;flex-direction:column;min-height:80px;border:0.5px solid var(--border);border-radius:var(--radius);overflow:hidden;flex:1}
+/* タブ */
+.tab-bar{display:flex;border-bottom:0.5px solid var(--border);background:var(--surface-0);flex-shrink:0}
+.tab-btn{padding:5px 14px;font-size:12px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-0.5px}
+.tab-btn.active{color:var(--text-accent);border-bottom:2px solid var(--text-accent);font-weight:600}
+.tab-pane{display:none;flex:1;overflow:auto;flex-direction:column}
+.tab-pane.active{display:flex}
+/* トレースパネル */
+#visual-panel{padding:14px;gap:0;flex-direction:column;background:#f8f8f6}
+.vis-section{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.vis-label{font-size:12px;color:#555;font-weight:700;letter-spacing:0.03em}
+.vis-array{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
+.vis-cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+.vis-cell-idx{font-size:11px;color:#888;font-family:var(--font-mono);font-weight:600}
+.vis-cell-val{min-width:40px;min-height:40px;border:2px solid #bbb;border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:13px;font-weight:600;background:#fff;color:#222;transition:background 0.35s,border-color 0.35s,color 0.35s;padding:2px 4px}
+.vis-cell-val.changed{background:#f7c948;color:#1a1a00;border-color:#d4a800;font-weight:800}
+.vis-cell-val.empty{background:#f0f0f0;color:#aaa;border-style:dashed;border-color:#ccc}
+.vis-scalar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vis-scalar-item{display:flex;align-items:center;gap:5px;font-size:13px}
+.vis-scalar-name{color:#1a6eb5;font-family:var(--font-mono);font-weight:700;font-size:13px}
+.vis-scalar-val{min-width:52px;padding:4px 10px;border:2px solid #bbb;border-radius:5px;font-family:var(--font-mono);font-size:13px;font-weight:600;background:#fff;color:#222;text-align:center;transition:background 0.35s,border-color 0.35s,color 0.35s}
+.vis-scalar-val.changed{background:#f7c948;color:#1a1a00;border-color:#d4a800;font-weight:800}
+/* 2次元配列グリッド */
+.vis-grid{display:grid;gap:4px}
+.vis-grid-cell{min-width:36px;min-height:36px;border:2px solid #bbb;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:12px;font-weight:600;background:#fff;color:#222;transition:background 0.35s,border-color 0.35s,color 0.35s}
+.vis-grid-cell.changed{background:#f7c948;color:#1a1a00;border-color:#d4a800;font-weight:800}
+.vis-grid-header{font-size:10px;color:#888;font-weight:600;display:flex;align-items:center;justify-content:center}
+#vars-panel{flex:1;overflow:auto;background:var(--surface-1)}
+#vars-table{width:100%;border-collapse:collapse}
+#vars-table th{font-size:12px;font-weight:500;color:var(--text-secondary);padding:6px 10px;border-bottom:0.5px solid var(--border);text-align:left;background:var(--surface-0);position:sticky;top:0}
+#vars-table td{font-family:var(--font-mono);font-size:13px;padding:4px 10px;border-bottom:0.5px solid var(--border);color:var(--text-primary)}
+#vars-table td:first-child{color:var(--text-accent);font-weight:500}
+.changed{color:var(--text-warning)!important}
+#output-wrap{display:flex;flex-direction:column;gap:4px;min-height:80px;flex-shrink:0;height:35%}
+#output{flex:1;min-height:40px;border:0.5px solid var(--border);border-radius:var(--radius);background:var(--surface-0);padding:8px 10px;font-family:var(--font-mono);font-size:13px;overflow:auto;color:var(--text-primary);line-height:1.6}
+.out-normal{color:var(--text-primary);white-space:pre-wrap}
+.out-err{color:var(--text-danger);font-weight:500;white-space:pre-wrap}
+.out-warn{color:var(--text-warning);white-space:pre-wrap}
+.out-info{color:var(--text-muted);font-size:12px}
+.status{font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex-shrink:0}
+.sdot.paused{background:var(--text-warning)}
+.sdot.error{background:var(--text-danger)}
+.sdot.done{background:var(--text-accent)}
+.samples{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+@media(max-width:700px){#app{flex-direction:column}#h-resizer{display:none}}
+</style>
+</head>
+<body>
+<h1>StepBoard <span class="badge" style="font-size:10px;color:var(--text-muted)">疑似言語デバッガー v2.1</span><button onclick="openHelp()" style="margin-left:auto;font-size:12px;padding:4px 12px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-1);color:var(--text-secondary);cursor:pointer">❓ ヘルプ</button></h1>
+<div id="app">
+
+<div id="left">
+  <div class="panel-label">疑似言語 (IPA仕様)</div>
+  <div class="samples" style="display:flex;gap:6px;align-items:center">
+    <select id="sample-sel" onchange="if(this.value)loadSample(this.value);this.blur()">
+      <option value="">— サンプルを選択 —</option>
+      <option value="s0">0: 新規</option>
+      <option value="s1">1: 合計（1〜n）</option>
+      <option value="s2">2: 配列の最大値</option>
+      <option value="s3">3: 1次元配列の挿入</option>
+      <option value="s4">4: 1次元配列の削除</option>
+      <option value="s5">5: 2次元配列</option>
+      <option value="s6">6: 線形探索法</option>
+      <option value="s7">7: ２分木探索法</option>
+      <option value="s8">8: FizzBuzz</option>
+      <option value="s9">9: 選択ソート</option>
+      <option value="s10">10: 再帰（階乗）</option>
+      <option value="s11">11: 文字列操作</option>
+      <option value="s12">12: ハッシュ法（オープンアドレス法）</option>
+      <option value="s13">13: 構造型</option>
+      <option value="s14">14: スタック</option>
+      <option value="s15">15: キュー</option>
+      <option value="s16">16: リスト構造</option>
+      <option value="s17">17: 木構造</option>
+      <option value="serr" style="color:var(--text-danger)">E: エラー例集</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+    <button class="file-btn" onclick="fileOpen()">📂 開く</button>
+    <button class="file-btn" onclick="fileSave()">💾 保存</button>
+    <span id="filename-label" style="font-size:12px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span>
+    <input type="file" id="file-input" accept=".txt,.pseudo,.ipa" style="display:none" onchange="fileLoaded(this)">
+  </div>
+
+  <div id="editor-wrap" style="display:flex;flex:1;min-height:0;border:0.5px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface-1)">
+    <div id="src-linenos"></div>
+    <textarea id="src" spellcheck="false" placeholder="疑似言語を入力..."
+      style="flex:1;border:none;border-radius:0;background:transparent;padding:10px;font-family:var(--font-mono);font-size:13px;line-height:1.7;color:var(--text-primary);resize:none;outline:none;overflow:auto;width:0"
+      oninput="updateLineNos()" onkeyup="updateLineNos()" onscroll="syncLnScroll()"></textarea>
+  </div>
+  <div class="controls">
+    <button class="primary" onclick="openCodeWin()">📋 コードビューを開く</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;font-size:12px;color:var(--text-secondary)">
+    <span>配列添字:</span>
+    <label style="display:flex;align-items:center;gap:3px;cursor:pointer">
+      <input type="radio" name="arr-base" value="1" onchange="setArrayBase(1)"> 1始まり
+    </label>
+    <label style="display:flex;align-items:center;gap:3px;cursor:pointer">
+      <input type="radio" name="arr-base" value="0" checked onchange="setArrayBase(0)"> 0始まり
+    </label>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;font-size:12px;color:var(--text-secondary)">
+    <span style="white-space:nowrap">⏱ ステップ間隔:</span>
+    <input type="range" id="step-delay" min="0" max="5000" step="100" value="0"
+      style="flex:1;accent-color:var(--text-accent);cursor:pointer"
+      oninput="document.getElementById('step-delay-val').textContent=
+        (+this.value/1000).toFixed(1)+'秒'">
+    <span id="step-delay-val" style="min-width:3em;text-align:right">0.0秒</span>
+  </div>
+  <div class="status"><div class="sdot" id="sdot"></div><span id="stext">待機中</span></div>
+</div>
+
+<div id="h-resizer"></div>
+
+<div id="right">
+  <div id="vars-wrap">
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('watch')">変数ウォッチ</button>
+      <button class="tab-btn" onclick="switchTab('visual')">🎯 トレース</button>
+    </div>
+    <div id="tab-watch" class="tab-pane active" style="flex-direction:column">
+      <div id="vars-panel">
+        <table id="vars-table"><thead><tr><th>変数名</th><th>値</th><th>型</th></tr></thead><tbody id="vars-body"></tbody></table>
+      </div>
+    </div>
+    <div id="tab-visual" class="tab-pane">
+      <div id="visual-panel"></div>
+    </div>
+  </div>
+  <div class="v-resizer" id="v-resizer-1"></div>
+  <div id="output-wrap">
+    <div class="panel-label">出力 / エラー</div>
+    <div id="output"></div>
+  </div>
+</div>
+
+</div>
+
+
+<script>
+// StepBoard v2.1 - Samples
+// サンプルコード集（s0〜s17, serr）
+
+// ===========================================================
+//  サンプル集
+// ===========================================================
+const SAMPLES={
+
+s0:``,
+
+s1:`/* 1からnまでの合計 */
+整数型: goukei, i, n
+n ← 10
+goukei ← 0
+i ← 1
+while (i ≦ n)
+    goukei ← goukei + i
+    i ← i + 1
+endwhile
+表示する(goukei)`,
+
+
+s2:`/* 配列の最大値を求める */
+/* 配列添字: 1始まり */
+整数型の配列: arr
+整数型: max, i, n
+n ← 6
+arr[1] ← 3
+arr[2] ← 7
+arr[3] ← 2
+arr[4] ← 9
+arr[5] ← 4
+arr[6] ← 1
+max ← arr[1]
+i ← 2
+while (i ≦ n)
+    if (arr[i] > max)
+        max ← arr[i]
+    endif
+    i ← i + 1
+endwhile
+表示する(max)`,
+
+
+s3:`/* 呼び出し元 */
+/* 配列添字: 1始まり */
+整数型の配列: score
+整数型: i, x
+score ← {10,20,30,40,50}
+i ← 3
+x ← 100
+score ← insertElement(score, i, x)
+表示する("score"+score[3])
+/* ――――――――――――――――――――――――――――――――――― */
+/* 関数定義 */
+○整数型の配列: insertElement(整数型の配列: score, 整数型: i, 整数型: x)
+    整数型: j
+    scoreの末尾に 0 を追加する
+    j ← scoreの要素数
+    while (j > i)
+        score[j] ← score[j - 1]
+        j ← j - 1
+    endwhile
+    score[i] ← x
+    return score`,
+
+
+s4:`/* 一次元配列の削除 */
+/* 配列添字: 1始まり */
+/* 呼び出し元 */
+整数型の配列: score
+整数型: i,cnt
+score ← {1,2,3,4,5,6,7,8,9,10}
+i ← 4
+表示する("削除前")
+for(cnt:1,scoreの要素数,1)
+    表示する("score[" + cnt + "]=" + score[cnt])
+endfor
+score ← deleteElement(score, i)
+表示する("削除後")
+for(cnt:1,scoreの要素数,1)
+    表示する("score[" + cnt + "]=" + score[cnt])
+endfor
+/* ――――――――――――――――――――――――――――――――――― */
+/* 関数定義 */
+○整数型の配列: deleteElement(整数型の配列: score, 整数型: i)
+    整数型: j, size
+    size ← scoreの要素数
+    j ← i
+    while (j < size)
+        score[j] ← score[j + 1]
+        j ← j + 1
+    endwhile
+    size ← size - 1
+    score[size + 1] ← 未定義の値
+    return score`,
+
+
+s5:`/* 2次元配列の例: 3×3行列の合計 */
+/* 配列添字: 1始まり */
+整数型の配列: matrix
+整数型: i, j, sum ← 0
+/* 初期化: {{行1},{行2},{行3}} */
+matrix ← {{1,2,3},{4,5,6},{7,8,9}}
+/* 要素を表示 */
+for (i を 1 から matrixの行数 まで 1 ずつ増やす)
+    for (j を 1 から matrixの列数 まで 1 ずつ増やす)
+        表示する("matrix[" + i + "," + j + "]=" + matrix[i,j])
+    endfor
+endfor
+/* 全要素の合計 */
+for (i を 1 から matrixの行数 まで 1 ずつ増やす)
+    for (j を 1 から matrixの列数 まで 1 ずつ増やす)
+        sum ← sum + matrix[i,j]
+    endfor
+endfor
+表示する("合計: " + sum)`,
+
+
+s6:`/* 線形探索 */
+/* 配列添字: 1始まり */
+整数型配列: array ← {15, 3, 42, 8, 27, 61, 4, 19, 35, 7}
+整数型: n ← arrayの要素数
+整数型: target ← 27
+整数型: idx
+idx ← linearSearch(array, target, n)
+if (idx ≠ -1)
+  表示する("探索結果　一致添字[" + idx + "]")
+else
+  表示する("該当なし")
+endif
+/*  ─────────────────────────  */
+○linearSearch(整数型配列: array, 整数型: target, 整数型: n)
+  整数型: i,sts ← -1
+  for (i を 1 から n まで 1 ずつ増やす)
+    if (array[i] ＝ target)
+      sts ← i
+      break  //* 見つかった *//
+    endif
+  endfor
+  return sts`,
+
+
+s7:`/* ２分木探索 */
+/* 配列添字: 1始まり */
+整数型配列: array　←　{9,11,13,16,18,24,34,42,45,46,50,56,66,71,79,88,90,92,94}
+整数型: n ← arrayの要素数
+整数型: target ← 92
+整数型: idx
+idx ← binarySearch(array, target, n)
+if (idx ≠ -1)
+   表示する("見つかった：" + idx)  
+endif
+ /* ───────────────────────── */
+○binarySearch(整数型配列: array, 整数型: target, 整数型: n)
+    整数型: left, right, mid
+    left ← 0
+    right ← n+1
+    while (left ≦ right)
+        mid ← (left + right) ÷ 2
+        if (array[mid] ＝ target)
+            return ← mid  /* 見つかった */
+        elseif (array[mid] ＜ target)
+            left ← mid + 1
+        else
+            right ← mid-1
+        endif
+    endwhile
+    return  -1  /* 見つからなかった */`,
+
+
+s8:`/* FizzBuzz */
+整数型: i
+i ← 1
+while (i ≦ 20)
+    if (i mod 15 = 0)
+        表示する("FizzBuzz")
+    elseif (i mod 3 = 0)
+        表示する("Fizz")
+    elseif (i mod 5 = 0)
+        表示する("Buzz")
+    else
+        表示する(i)
+    endif
+    i ← i + 1
+endwhile`,
+
+
+s9:`/* 選択ソート */
+/* 配列添字: 1始まり */
+整数型の配列: a
+整数型: n, i, j, minIdx, tmp
+n ← 5
+a[1] ← 64
+a[2] ← 25
+a[3] ← 12
+a[4] ← 22
+a[5] ← 11
+i ← 1
+while (i ≦ n - 1)
+    minIdx ← i
+    j ← i + 1
+    while (j ≦ n)
+        if (a[j] < a[minIdx])
+            minIdx ← j
+        endif
+        j ← j + 1
+    endwhile
+    tmp ← a[i]
+    a[i] ← a[minIdx]
+    a[minIdx] ← tmp
+    i ← i + 1
+endwhile
+i ← 1
+while (i ≦ n)
+    表示する(a[i])
+    i ← i + 1
+endwhile`,
+
+
+s10:`/* 再帰呼び出し: 階乗 n! */
+整数型: n, result
+n ← 5
+result ← fact(n)
+表示する(result)
+/* ――――――――――――――――――――――――――――――――――― */
+○整数型: fact(整数型: n)
+    整数型: r
+    if (n ≦ 1)
+        r ← 1
+    else
+        r ← n × fact(n - 1)
+    endif
+    return r`,
+
+
+s11:`/* 文字列操作の例 */
+文字列型: s, sub, numStr
+整数型: n, i, num
+
+s ← 入力する("文字列を入力してください")
+n ← sの文字数
+表示する("入力文字列: " + s)
+表示する("文字数: " + n)
+
+/* 1文字ずつ表示 */
+表示する("--- 1文字ずつ ---")
+for (i を 1 から n まで 1 ずつ増やす)
+    表示する(sのi文字目)
+endfor
+
+/* 先頭3文字を取り出す */
+sub ← sの1文字目から3文字取り出す
+表示する("先頭3文字: " + sub)
+
+/* 数値変換 */
+numStr ← "42"
+num ← numStrを数値に変換する
+num ← num × 2
+表示する("42×2 = " + num)`,
+
+
+s12:`/* ハッシュ法（オープンアドレス法）*/
+  /* 配列添字: 1始まり */
+/* ハッシュ表サイズは素数を推奨 */
+整数型の配列: table
+整数型: SIZE, i, key, idx, count
+
+SIZE ← 11  /* ハッシュ表のサイズ（素数） */
+
+/* ハッシュ表を -1（空）で初期化 */
+for (i を 1 から SIZE まで 1 ずつ増やす)
+    table[i] ← -1
+endfor
+
+/* データを登録 */
+table ← hashInsert(table, SIZE, 15)
+table ← hashInsert(table, SIZE, 3)
+table ← hashInsert(table, SIZE, 42)
+table ← hashInsert(table, SIZE, 26)
+table ← hashInsert(table, SIZE, 7)
+
+/* ハッシュ表の内容を表示 */
+表示する("--- ハッシュ表 ---")
+for (i を 1 から SIZE まで 1 ずつ増やす)
+    if (table[i] ≠ -1)
+        表示する("table[" + i + "] = " + table[i])
+    endif
+endfor
+
+/* 探索 */
+key ← 42
+idx ← hashSearch(table, SIZE, key)
+if (idx ≠ -1)
+    表示する("探索 " + key + " → table[" + idx + "] に存在")
+else
+    表示する("探索 " + key + " → 見つからない")
+endif
+
+/* ───────────────────────── */
+/* 登録: 衝突時は線形探索で次の空きへ */
+○整数型の配列: hashInsert(整数型の配列: tbl, 整数型: size, 整数型: val)
+    整数型: h, cnt
+    h ← (val mod size) + 1
+    cnt ← 0
+    while (cnt < size)
+        if (tbl[h] = -1)
+            tbl[h] ← val
+            return tbl
+        endif
+        h ← (h mod size) + 1
+        cnt ← cnt + 1
+    endwhile
+    return tbl  /* 満杯 */
+
+/* 探索: 一致またはキーのハッシュ位置から線形探索 */
+○整数型: hashSearch(整数型の配列: tbl, 整数型: size, 整数型: val)
+    整数型: h, cnt
+    h ← (val mod size) + 1
+    cnt ← 0
+    while (cnt < size)
+        if (tbl[h] = val)
+            return h
+        endif
+        if (tbl[h] = -1)
+            return -1  /* 空スロット＝存在しない */
+        endif
+        h ← (h mod size) + 1
+        cnt ← cnt + 1
+    endwhile
+    return -1`,
+
+
+s13:`/* 13: 構造型 — 学生情報の管理 */
+/* 配列添字: 1始まり */
+/* ウィネットテキスト 10-1 参考 */
+構造型の配列: gakusei（文字列型:studentNo, 文字列型:name, 整数型:kokugo, 整数型:sugaku, 整数型:eigo）
+整数型: i
+
+/* データ設定 */
+gakusei[1].studentNo ← "1001"
+gakusei[1].name ← "山田 一郎"
+gakusei[1].kokugo ← 52
+gakusei[1].sugaku ← 71
+gakusei[1].eigo ← 46
+gakusei[2].studentNo ← "1004"
+gakusei[2].name ← "鈴木 次郎"
+gakusei[2].kokugo ← 90
+gakusei[2].sugaku ← 98
+gakusei[2].eigo ← 99
+gakusei[3].studentNo ← "1008"
+gakusei[3].name ← "佐藤 三子"
+gakusei[3].kokugo ← 37
+gakusei[3].sugaku ← 56
+gakusei[3].eigo ← 47
+
+/* 全学生の合計点を表示 */
+for (i を 1 から 3 まで 1 ずつ増やす)
+    表示する(gakusei[i].name + " 合計:" + (gakusei[i].kokugo + gakusei[i].sugaku + gakusei[i].eigo))
+endfor`,
+
+
+s14:`/* 14: スタック — LIFO（後入れ先出し） */
+/* 配列添字: 0始まり */
+/* ウィネットテキスト 10-3 参考 */
+大域:整数型の配列:stack
+大域:整数型:sp ← 0  /* スタックポインタ（次に格納する位置） */
+整数型: ret, val
+
+/* メイン処理 */
+ret ← push(10)
+ret ← push(20)
+ret ← push(30)
+表示する("push: 10, 20, 30")
+val ← pop()
+表示する("pop: " + val)
+val ← pop()
+表示する("pop: " + val)
+val ← pop()
+表示する("pop: " + val)
+
+/* push: データをスタックに積む */
+○整数型: push(整数型: data)
+    整数型: ret
+    ret ← -1
+    if (spが99以下)
+        stack[sp] ← data
+        sp ← sp + 1
+        ret ← 0
+    endif
+    return ret
+
+/* pop: スタックからデータを取り出す */
+○整数型: pop()
+    整数型: ret
+    ret ← -1
+    if (spが1以上)
+        sp ← sp - 1
+        ret ← stack[sp]
+    endif
+    return ret`,
+
+
+s15:`/* 15: キュー — FIFO（先入れ先出し）リングバッファ方式 */
+/* 配列添字: 0始まり */
+/* ウィネットテキスト 10-3 参考 */
+大域:整数型の配列:queue  /* 要素数100を持つ配列 */
+大域:整数型:first ← 0   /* 先頭要素番号 */
+大域:整数型:last ← 0    /* 末尾要素番号 */
+大域:整数型:num ← 0     /* 格納されているデータ数 */
+整数型: ret, val
+
+/* メイン処理 */
+ret ← enq(10)
+ret ← enq(20)
+ret ← enq(30)
+表示する("enq: 10, 20, 30")
+val ← deq()
+表示する("deq: " + val)
+val ← deq()
+表示する("deq: " + val)
+ret ← enq(40)
+表示する("enq: 40")
+val ← deq()
+表示する("deq: " + val)
+val ← deq()
+表示する("deq: " + val)
+
+/* enq: キューにデータを追加 */
+○整数型: enq(整数型: data)
+    整数型: ret
+    ret ← -1
+    if (numが99以下)
+        queue[last] ← data
+        last ← (last + 1) mod 100
+        num ← num + 1
+        ret ← 0
+    endif
+    return ret
+
+/* deq: キューからデータを取り出す */
+○整数型: deq()
+    整数型: ret
+    ret ← -1
+    if (numが0より大きい)
+        ret ← queue[first]
+        first ← (first + 1) mod 100
+        num ← num - 1
+    endif
+    return ret`,
+
+
+s16:`/* 16: リスト構造 — 単方向連結リスト（挿入） */
+/* 配列添字: 0始まり */
+/* ウィネットテキスト 10-2 参考 */
+構造型の配列: list（整数型:key, 整数型:next）
+整数型: top ← -1  /* 先頭要素番号（-1=空） */
+整数型: i, j, k, newkey
+
+/* 初期データ設定（15→26→34→39→48）*/
+list[0].key ← 15
+list[0].next ← 1
+list[1].key ← 26
+list[1].next ← 5
+list[2].key ← -1  /* 空き */
+list[2].next ← -1
+list[3].key ← 34
+list[3].next ← 0
+list[4].key ← 48
+list[4].next ← -1
+list[5].key ← 39
+list[5].next ← 4
+top ← 3  /* 先頭は34(添字3) */
+
+/* 挿入するキー */
+newkey ← 12
+
+/* 空き領域を探す */
+i ← 0
+while (list[i].keyが-1と等しくない)
+    i ← i + 1
+endwhile
+
+/* 挿入位置を探す（先頭から順に比較） */
+list[i].key ← newkey
+j ← top
+if (newkeyがlist[j].keyより小さい)
+    list[i].next ← top
+    top ← i
+else
+    while (list[j].nextが-1と等しくない and newkeyがlist[list[j].next].keyより大きい)
+        k ← j
+        j ← list[j].next
+    endwhile
+    if (jがtopと等しい)
+        list[i].next ← top
+        top ← i
+    else
+        list[k].next ← i
+        list[i].next ← j
+    endif
+endif
+
+/* リストを順に表示 */
+j ← top
+while (jが-1と等しくない)
+    表示する("key=" + list[j].key)
+    j ← list[j].next
+endwhile`,
+
+
+s17:`/* 17: 木構造 — 2分探索木の探索 */
+/* 配列添字: 1始まり */
+/* ウィネットテキスト 10-4 参考 */
+/* 節番号で親子関係を表現: 左の子=親×2, 右の子=親×2+1 */
+整数型の配列: tree
+整数型: node, target, found
+
+/* 2分探索木の構造: ルート=6, 左=3(左:1,右:4), 右=7  節番号: 1=ルート,2=左の子,3=右の子,4=2の左,5=2の右 */
+tree[1] ← 6   /* ルート */
+tree[2] ← 3   /* 1の左の子 */
+tree[3] ← 7   /* 1の右の子 */
+tree[4] ← 1   /* 2の左の子 */
+tree[5] ← 4   /* 2の右の子 */
+
+/* 探索する値 */
+target ← 4
+found ← 0
+node ← 1  /* ルートから開始 */
+
+while (nodeが7以下 and foundが0と等しい)
+    if (tree[node]がtargetと等しい)
+        found ← 1
+        表示する("見つかりました: 節番号=" + node + " 値=" + tree[node])
+    elseif (targetがtree[node]より小さい)
+        node ← node × 2  /* 左の子へ */
+    else
+        node ← node × 2 + 1  /* 右の子へ */
+    endif
+endwhile
+
+if (foundが0と等しい)
+    表示する("見つかりませんでした")
+endif`,
+
+
+serr:`/* エラーデモ集 — 1つだけ残して他をコメントアウトしてお試しください */
+
+/* ① while の endwhile 忘れ
+整数型: i
+i ← 1
+while (i ≦ 3)
+    表示する(i)
+    i ← i + 1
+*/
+
+/* ② elseif が if の外にある
+整数型: x
+x ← 5
+elseif (x > 3)
+    表示する("big")
+endif
+*/
+
+/* ③ IPA仕様外キーワード (for文)
+整数型: i
+for i ← 1 to 5
+    表示する(i)
+next
+*/
+
+/* ④ 代入左辺が不正
+整数型: a, b
+a + b ← 10
+*/
+
+/* ⑤ ブロック本体のインデント不足 (whileの中身が字下げされていない)
+整数型: i
+i ← 1
+while (i ≦ 3)
+表示する(i)
+i ← i + 1
+endwhile
+*/
+
+/* ⑥ endwhile のインデントが深すぎる
+整数型: i
+i ← 1
+while (i ≦ 3)
+    表示する(i)
+    i ← i + 1
+    endwhile
+*/
+
+/* ⑦ elseif が if と異なるインデント
+整数型: x
+x ← 5
+if (x > 10)
+    表示する("big")
+        elseif (x > 3)
+    表示する("mid")
+endif
+*/
+
+/* 正常コード (コメントをはずしてお試しください) */
+整数型: x
+x ← 42
+表示する(x)`
+}
+
+// StepBoard v2.1 - Main
+// グローバル変数・ファイル操作・初期化・リサイズ
+
+// ===========================================================
+//  グローバル変数宣言
+// ===========================================================
+let lines=[]
+let pc=0
+let vars={}
+let varTypes={}
+let functions={}
+let output=[]
+let running=false
+let finished=false
+let loopStack=[]
+let ifStack=[]
+let declaredVars=new Set()
+let breakpoints=new Set()
+let arrayBase=0
+let fileHandle=null
+let pendingReturn=undefined
+let callStack=[]
+let globalVars=new Set()  // 大域変数名の集合
+
+function loadSample(n){
+  const src=document.getElementById('src')
+  if(!src)return
+  // サンプルを選んだらファイルの関連付けを解除（上書き保護）
+  fileHandle=null
+  setFilenameLabel('（未保存）')
+  if(n==='s0'||!SAMPLES[n]){src.value='';updateLineNos();resetDebug();return}
+  src.value=SAMPLES[n]
+  updateLineNos()
+  resetDebug()
+  // コードビューが開いていれば内容を更新
+  lines=SAMPLES[n].split('\n').map(l=>l.trimEnd())
+  setTimeout(function(){ renderCode(lines) },0)
+  // 配列添字ラジオボタンを自動切り替え
+  const base0=['s14','s15','s16']  // 0始まりサンプル
+  const base1=['s2','s3','s4','s5','s6','s7','s8','s9','s12','s13','s17']
+  if(base0.includes(n)){
+    setArrayBase(0)
+    const r=document.querySelector('input[name="arr-base"][value="0"]')
+    if(r)r.checked=true
+  } else if(base1.includes(n)){
+    setArrayBase(1)
+    const r=document.querySelector('input[name="arr-base"][value="1"]')
+    if(r)r.checked=true
+  }
+}
+
+function updateLineNos(){
+  const src=document.getElementById('src')
+  const ln=document.getElementById('src-linenos')
+  if(!src||!ln)return
+  const count=(src.value.match(/\n/g)||[]).length+1
+  // 行数が変わったときだけ再生成（スクロール同期は毎回）
+  if(ln.children.length!==count){
+    const items=[]
+    for(let i=1;i<=count;i++) items.push(`<span>${i}</span>`)
+    ln.innerHTML=items.join('')
+  }
+  // エディタとスクロール位置を同期
+  ln.scrollTop=src.scrollTop
+}
+function syncLnScroll(){
+  const src=document.getElementById('src')
+  const ln=document.getElementById('src-linenos')
+  if(src&&ln)ln.scrollTop=src.scrollTop
+}
+
+
+function openHelp(){
+  window.open('help.html','stepboard_help','width=820,height=700,scrollbars=yes,resizable=yes')
+}
+
+function helpHTML(){
+return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>StepBoard ヘルプ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,'Hiragino Sans',sans-serif;font-size:14px;line-height:1.7;
+  background:#fafaf8;color:#1a1a18;padding:0}
+#toc-wrap{position:fixed;top:0;left:0;width:180px;height:100vh;overflow-y:auto;
+  background:#f0ede6;border-right:1px solid #ddd;padding:12px 8px}
+#toc-wrap h2{font-size:12px;color:#888;font-weight:600;letter-spacing:.05em;
+  padding:4px 8px;margin-bottom:4px}
+#toc-wrap a{display:block;font-size:12px;padding:4px 8px;border-radius:4px;
+  color:#444;text-decoration:none}
+#toc-wrap a:hover{background:#e0ddd6;color:#000}
+#content{margin-left:180px;padding:24px 28px;max-width:680px}
+h1{font-size:18px;font-weight:600;padding-bottom:8px;
+  border-bottom:2px solid #c8b97a;margin-bottom:20px;color:#2a2a20}
+h2{font-size:15px;font-weight:600;margin:28px 0 10px;padding:6px 10px;
+  background:#f0ede6;border-left:4px solid #c8b97a;border-radius:0 4px 4px 0}
+h3{font-size:13px;font-weight:600;margin:16px 0 6px;color:#444}
+p{margin:6px 0 10px}
+ul,ol{padding-left:20px;margin:4px 0 10px}
+li{margin:3px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:13px}
+th{background:#f0ede6;padding:6px 10px;border:1px solid #ccc;text-align:left;font-weight:600}
+td{padding:5px 10px;border:1px solid #ddd;vertical-align:top}
+code,kbd{font-family:'Consolas','Courier New',monospace;font-size:12px;
+  background:#e8e5de;padding:1px 5px;border-radius:3px}
+pre{background:#1e1e1c;color:#d4d0c8;font-family:'Consolas','Courier New',monospace;
+  font-size:12px;padding:12px 14px;border-radius:6px;overflow-x:auto;
+  margin:8px 0 14px;line-height:1.6}
+.note{background:#fffbe6;border:1px solid #e8d87a;border-radius:4px;
+  padding:8px 12px;margin:10px 0;font-size:13px}
+.warn{background:#fff0f0;border:1px solid #f0a0a0;border-radius:4px;
+  padding:8px 12px;margin:10px 0;font-size:13px}
+.step{counter-reset:step}
+.step li{list-style:none;padding-left:8px}
+.step li::before{counter-increment:step;content:counter(step);
+  display:inline-block;width:20px;height:20px;line-height:20px;
+  text-align:center;background:#c8b97a;color:#fff;border-radius:50%;
+  font-size:11px;font-weight:700;margin-right:8px;flex-shrink:0}
+</style>
+</head>
+<body>
+<div id="toc-wrap">
+  <h2>目次</h2>
+  <a href="#sec-start">▶ 基本的な使い方</a>
+  <a href="#sec-rules">▶ 記述ルール</a>
+  <a href="#sec-decl">▶ 変数宣言</a>
+  <a href="#sec-assign">▶ 代入</a>
+  <a href="#sec-io">▶ 入出力</a>
+  <a href="#sec-if">▶ 条件分岐</a>
+  <a href="#sec-while">▶ while ループ（前判定）</a>
+  <a href="#sec-dowhile">▶ do-while ループ（後判定）</a>
+  <a href="#sec-for">▶ for ループ</a>
+  <a href="#sec-array">▶ 配列（1次元）</a>
+  <a href="#sec-array2">▶ 配列（2次元）</a>
+  <a href="#sec-func">▶ 関数</a>
+  <a href="#sec-ops">▶ 演算子一覧</a>
+  <a href="#sec-jpexpr">▶ 日本語比較表現（拡張）</a>
+  <a href="#sec-struct">▶ 構造型（StepBoard拡張）</a>
+  <a href="#sec-comments">▶ コメント</a>
+  <a href="#sec-debug">▶ デバッグ操作</a>
+  <a href="#sec-visual">▶ 🎯 トレースタブ</a>
+  <a href="#sec-errors">▶ エラーへの対処</a>
+  <a href="#sec-string">▶ 文字列型</a>
+  <a href="#sec-limits">▶ 制限事項</a>
+  <a href="#sec-hash">▶ ハッシュ法</a>
+  <a href="#sec-unsupported">▶ 未対応の機能</a>
+  <a href="#sec-changelog">▶ バージョン履歴</a>
+</div>
+<div id="content">
+<h1>StepBoard ヘルプ <span style="font-size:12px;color:#888;font-weight:400">v2.1</span></h1>
+
+<!-- ===== 基本的な使い方 ===== -->
+<h2 id="sec-start">基本的な使い方</h2>
+<ol class="step">
+  <li>プルダウンからサンプルを選ぶか、エディタにコードを直接入力する</li>
+  <li>「📋 コードビューを開く」ボタンを押してコードビューパネルを表示する</li>
+  <li>コードビューの「▶ 実行開始」を押すと静的チェックが行われ、問題がなければデバッグが始まる</li>
+  <li>「→ ステップ」で1行ずつ実行し、右の「変数ウォッチ」で変数の変化を確認する</li>
+  <li>コードビューの行をクリックしてブレークポイントを設定し「▶▶ 続行」で一気に実行できる</li>
+  <li>「↺ リセット」で変数・出力をクリアして最初から実行し直せる</li>
+</ol>
+
+<h3>サンプル一覧</h3>
+<table>
+  <tr><th>番号</th><th>内容</th><th>配列添字</th></tr>
+  <tr><td>0</td><td>新規（空）</td><td>—</td></tr>
+  <tr><td>1</td><td>合計（1〜n）— while ループの基本</td><td>どちらでも可</td></tr>
+  <tr><td>2</td><td>配列の最大値 — 1次元配列と比較</td><td>1始まり</td></tr>
+  <tr><td>3</td><td>1次元配列の挿入 — 関数呼び出し</td><td>1始まり</td></tr>
+  <tr><td>4</td><td>1次元配列の削除 — 関数呼び出し</td><td>1始まり</td></tr>
+  <tr><td>5</td><td>2次元配列 — 行列の合計と要素表示</td><td>1始まり</td></tr>
+  <tr><td>6</td><td>線形探索 — 配列の逐次検索</td><td>1始まり</td></tr>
+  <tr><td>7</td><td>２分木探索 — 整列配列の高速検索</td><td>1始まり</td></tr>
+  <tr><td>8</td><td>FizzBuzz — 条件分岐の複合</td><td>どちらでも可</td></tr>
+  <tr><td>9</td><td>選択ソート — 配列の並び替え</td><td>1始まり</td></tr>
+  <tr><td>10</td><td>再帰（階乗）— 再帰呼び出しの基本</td><td>どちらでも可</td></tr>
+  <tr><td>11</td><td>文字列操作 — 文字列型の各種操作</td><td>どちらでも可</td></tr>
+  <tr><td>12</td><td>ハッシュ法（オープンアドレス法）</td><td>1始まり</td></tr>
+  <tr><td>13</td><td>構造型 — 学生情報の管理</td><td>1始まり</td></tr>
+  <tr><td>14</td><td>スタック — push/pop（LIFO）</td><td>0始まり</td></tr>
+  <tr><td>15</td><td>キュー — enq/deq（FIFO・リングバッファ）</td><td>0始まり</td></tr>
+  <tr><td>16</td><td>リスト構造 — 単方向連結リスト（挿入）</td><td>0始まり</td></tr>
+  <tr><td>17</td><td>木構造 — 2分探索木の探索</td><td>1始まり</td></tr>
+  <tr><td>E</td><td>エラー例集 — 静的チェックのデモ</td><td>—</td></tr>
+</table>
+
+<h3>配列添字の設定</h3>
+<p>エディタ下部の「配列添字」ラジオボタンで、配列のインデックス開始値を切り替えられる。<strong>実行開始前に設定</strong>する。</p>
+<table>
+  <tr><th>設定</th><th>インデックス範囲</th><th>用途</th></tr>
+  <tr><td>1始まり</td><td><code>arr[1]</code>〜<code>arr[n]</code></td><td>IPA試験の標準</td></tr>
+  <tr><td><strong>0始まり</strong>（デフォルト）</td><td><code>arr[0]</code>〜<code>arr[n-1]</code></td><td>C言語・Java等と同様</td></tr>
+</table>
+<p>このスイッチが影響するのは以下の3操作のみ。個別の <code>arr[i]</code> アクセスには影響しない。</p>
+<table>
+  <tr><th>操作</th><th>1始まり</th><th>0始まり</th></tr>
+  <tr><td>一括初期化 <code>arr ← {10, 20, 30}</code></td><td><code>arr[1]=10, arr[2]=20, arr[3]=30</code></td><td><code>arr[0]=10, arr[1]=20, arr[2]=30</code></td></tr>
+  <tr><td>要素数取得 <code>arrの要素数</code></td><td>[1]から連続するキーを数える</td><td>[0]から連続するキーを数える</td></tr>
+  <tr><td>末尾追加 <code>arrの末尾に 値 を追加する</code></td><td>要素数+1番に追加</td><td>要素数番に追加</td></tr>
+</table>
+<div class="warn">⚠️ コードと設定が食い違っていても静的チェックではエラーにならない。<code>{...}</code>で初期化するコードを書く場合は設定と合わせること。</div>
+
+<h3>ファイル操作</h3>
+<ul>
+  <li><kbd>📂 開く</kbd> — ローカルのテキストファイルを読み込む（Chrome/Edge はファイル選択ダイアログ）</li>
+  <li><kbd>💾 保存</kbd> — Chrome/Edge では任意のフォルダに直接保存できる。2回目以降は同じファイルに上書き保存。Firefox/Safari はダウンロード方式</li>
+</ul>
+<h3>コードビューパネル</h3>
+<ul>
+  <li>タイトルバーをドラッグして好きな位置に移動できる</li>
+  <li>右下の「◢」をドラッグしてサイズを変更できる</li>
+  <li>「✕」で一時的に閉じられる。再度「📋 コードビューを開く」で再表示できる</li>
+  <li>ステップ間隔スライダー（0〜5秒）でステップ実行の速度を調整できる</li>
+</ul>
+
+<!-- ===== 記述ルール ===== -->
+<h2 id="sec-rules">記述ルール</h2>
+<ul>
+  <li>変数宣言はプログラムの<strong>先頭</strong>にまとめて書く</li>
+  <li>ブロック内（if・while・for の中）は必ず<strong>字下げ（インデント）</strong>する</li>
+  <li>同じブロック内の字下げ幅は統一する（スペース数は何でもよいが、混在はエラー）</li>
+  <li><code>if</code> と <code>endif</code>、<code>while</code> と <code>endwhile</code>、<code>for</code> と <code>endfor</code> は必ず対にする</li>
+  <li>半角・全角どちらの演算子も使用できる（一部は全角のみ: ≦ ≧ ≠ ＜ ＞ ＝ ＋ －）</li>
+</ul>
+
+<!-- ===== 変数宣言 ===== -->
+<h2 id="sec-decl">変数宣言</h2>
+<table>
+  <tr><th>型名</th><th>書き方</th><th>例</th></tr>
+  <tr><td>整数型</td><td><code>整数型: 変数名</code></td><td><code>整数型: i, j, n</code></td></tr>
+  <tr><td>実数型</td><td><code>実数型: 変数名</code></td><td><code>実数型: avg</code></td></tr>
+  <tr><td>文字型</td><td><code>文字型: 変数名</code></td><td><code>文字型: c</code></td></tr>
+  <tr><td>論理型</td><td><code>論理型: 変数名</code></td><td><code>論理型: found</code></td></tr>
+  <tr><td>文字列型</td><td><code>文字列型: 変数名</code></td><td><code>文字列型: s, msg</code></td></tr>
+  <tr><td>整数型配列</td><td><code>整数型の配列: 変数名</code><br>または<br><code>整数型配列: 変数名</code></td><td><code>整数型の配列: arr</code></td></tr>
+</table>
+<p>宣言と同時に初期値を設定することもできる：</p>
+<pre>整数型: n ← 10
+整数型: i, sts ← -1
+整数型配列: arr ← {1, 2, 3, 4, 5}</pre>
+
+<!-- ===== 代入 ===== -->
+<h2 id="sec-assign">代入</h2>
+<p>代入には必ず <code>←</code>（左向き矢印）を使う。</p>
+<pre>x ← 10
+x ← x + 1
+arr[i] ← 0</pre>
+<div class="warn">⚠️ <code>=</code> は代入ではなく等値比較の演算子。<code>x = 10</code> と書くとエラーになる</div>
+
+<!-- ===== 入出力 ===== -->
+<h2 id="sec-io">入出力</h2>
+<h3>表示する</h3>
+<pre>表示する(x)
+表示する("合計 = " + sum)
+表示する("score[" + i + "]=" + score[i])</pre>
+<p>文字列は <code>"..."</code> で囲む。<code>+</code> で文字列と変数を結合できる。</p>
+<h3>入力する</h3>
+<pre>/* 基本形: 変数 ← 入力する("プロンプト文字列") */
+整数型: n
+n ← 入力する("n の値を入力してください")
+
+/* 式中でも使用可 */
+整数型: x
+x ← 入力する("x = ") × 2</pre>
+<ul>
+  <li>引数に表示したい文字列を渡すと、ダイアログにその文字列が表示される</li>
+  <li>入力された値は<strong>文字列</strong>として返される。整数型変数に代入すると自動的に整数に変換される</li>
+  <li>「キャンセル」を押した場合は空文字（<code>""</code>）として扱われる</li>
+  <li>入力内容と「→ 入力値」が出力パネルにも記録される</li>
+</ul>
+
+<!-- ===== 条件分岐 ===== -->
+<h2 id="sec-if">条件分岐（if）</h2>
+<pre>if (条件式)
+    /* 真のとき実行 */
+elseif (別の条件式)
+    /* 別の条件が真のとき */
+else
+    /* それ以外 */
+endif</pre>
+<ul>
+  <li>条件式は必ず <code>( )</code> で囲む</li>
+  <li><code>elseif</code> と <code>else</code> は省略可</li>
+  <li><code>else</code> の後に <code>elseif</code> は書けない</li>
+</ul>
+
+<!-- ===== while ===== -->
+<h2 id="sec-while">繰り返し（while / 前判定）</h2>
+<pre>while (条件式)
+    /* 条件が真の間くり返す */
+endwhile</pre>
+<pre>/* 例: 1〜10の合計 */
+整数型: i, sum
+i ← 1
+sum ← 0
+while (i ≦ 10)
+    sum ← sum + i
+    i ← i + 1
+endwhile</pre>
+
+<!-- ===== do-while ===== -->
+<h2 id="sec-dowhile">繰り返し（do-while / 後判定）</h2>
+<p>ループ本体を先に実行し、後から条件を判定する。条件に関わらず<strong>必ず1回は実行される</strong>。</p>
+<pre>do
+    処理
+while (継続条件式)</pre>
+
+<ul>
+  <li><code>do</code> でループを開始し、<code>while (条件式)</code> で終端する（<code>endwhile</code> は不要）</li>
+  <li>条件式が <code>真</code> の間、本体を繰り返す</li>
+  <li>条件式が最初から <code>偽</code> でも、本体を1回は実行する</li>
+</ul>
+
+<h3>使用例</h3>
+<pre>/* 1以上の整数を入力するまで繰り返す */
+整数型: n
+do
+    n ← 入力する("1以上の整数を入力:")
+    n ← nを数値に変換する
+while (n < 1)
+表示する("入力値: " + n)</pre>
+
+<pre>/* while との比較 */
+/* 前判定: 最初から条件が偽なら1回も実行されない */
+while (条件)
+    処理
+endwhile
+
+/* 後判定: 必ず1回は実行される */
+do
+    処理
+while (条件)</pre>
+
+<div class="note">⚠️ <code>do-while</code> はIPA公式仕様（Ver.5.0）に明記されていません。StepBoardの拡張対応です。試験問題では通常の <code>while</code> が使われます。</div>
+
+<!-- ===== for ===== -->
+<h2 id="sec-for">繰り返し（for）</h2>
+<p>2つの書き方が使える：</p>
+<pre>/* 書き方① IPA標準形式 */
+for (i を 1 から n まで 1 ずつ増やす)
+    /* 処理 */
+endfor
+
+/* 書き方② カンマ区切り形式 */
+for (i: 1, n, 1)
+    /* 処理 */
+endfor</pre>
+<ul>
+  <li>「減らす」ループは <code>i を n から 1 まで 1 ずつ減らす</code> と書く</li>
+  <li>終了条件に <code>arrの要素数</code> などの式も使用可</li>
+</ul>
+
+<!-- ===== 配列 ===== -->
+<h2 id="sec-array">配列（1次元）</h2>
+<h3>宣言と初期化</h3>
+<pre>整数型の配列: arr
+arr ← {10, 20, 30, 40, 50}   /* まとめて初期化 */
+arr[1] ← 10                   /* 個別に代入 */</pre>
+
+<h3>配列添字（開始インデックス）</h3>
+<p>詳細は「基本的な使い方」の「配列添字の設定」を参照。</p>
+
+<h3>配列操作</h3>
+<table>
+  <tr><th>操作</th><th>書き方</th></tr>
+  <tr><td>要素数の取得</td><td><code>arrの要素数</code></td></tr>
+  <tr><td>末尾に追加</td><td><code>arrの末尾に 値 を追加する</code></td></tr>
+  <tr><td>要素を未定義にする</td><td><code>arr[i] ← 未定義の値</code></td></tr>
+</table>
+
+<!-- ===== 関数 ===== -->
+<h2 id="sec-func">関数の定義と呼び出し</h2>
+<h3>定義</h3>
+<pre>○戻り値の型: 関数名(型: 引数名, ...)
+    /* 処理 */
+    return 戻り値
+
+/* 戻り値なしの場合 */
+○main()
+    /* 処理 */</pre>
+
+<h3>呼び出し</h3>
+<pre>result ← 関数名(引数1, 引数2)</pre>
+
+<h3>return の書き方</h3>
+<pre>return 変数名        /* 値を返して終了 */
+return ← 変数名      /* ← あり形式も可 */
+return  -1           /* リテラル値も可 */</pre>
+
+<div class="note">💡 関数定義はコードの先頭・末尾どちらでも書ける。呼び出しより後に書いても問題ない</div>
+
+<!-- ===== 演算子 ===== -->
+<h2 id="sec-ops">演算子一覧</h2>
+<h3>算術演算子</h3>
+<table>
+  <tr><th>演算子</th><th>意味</th><th>例</th></tr>
+  <tr><td><code>+</code> または <code>＋</code></td><td>加算</td><td><code>x + 1</code></td></tr>
+  <tr><td><code>-</code> または <code>－</code></td><td>減算・単項マイナス</td><td><code>x - 1</code>、<code>-x</code></td></tr>
+  <tr><td><code>×</code></td><td>乗算</td><td><code>x × 2</code></td></tr>
+  <tr><td><code>÷</code></td><td>除算（実数）</td><td><code>x ÷ 2</code></td></tr>
+  <tr><td><code>mod</code></td><td>剰余</td><td><code>x mod 3</code></td></tr>
+  <tr><td><code>div</code></td><td>整数除算（切り捨て）</td><td><code>x div 3</code></td></tr>
+</table>
+<div class="warn">⚠️ <code>*</code>（アスタリスク）は乗算には使えない → <code>×</code> を使う<br>
+⚠️ <code>/</code>（スラッシュ）は除算には使えない → <code>÷</code> を使う</div>
+
+<h3>比較演算子</h3>
+<table>
+  <tr><th>演算子</th><th>意味</th></tr>
+  <tr><td><code>=</code> または <code>＝</code></td><td>等しい</td></tr>
+  <tr><td><code>≠</code></td><td>等しくない</td></tr>
+  <tr><td><code>≦</code> または <code>&lt;=</code></td><td>以下</td></tr>
+  <tr><td><code>≧</code> または <code>&gt;=</code></td><td>以上</td></tr>
+  <tr><td><code>＜</code> または <code>&lt;</code></td><td>より小さい</td></tr>
+  <tr><td><code>＞</code> または <code>&gt;</code></td><td>より大きい</td></tr>
+</table>
+<div class="warn">⚠️ <code>==</code> <code>!=</code> <code>&lt;&gt;</code> は使えない（仕様外）</div>
+
+<h3>論理演算子</h3>
+<table>
+  <tr><th>演算子</th><th>意味</th><th>例</th></tr>
+  <tr><td><code>and</code> または <code>∧</code></td><td>論理積（かつ）</td><td><code>x &gt; 0 and x &lt; 10</code></td></tr>
+  <tr><td><code>or</code> または <code>∨</code></td><td>論理和（または）</td><td><code>x &lt; 0 or x &gt; 100</code></td></tr>
+  <tr><td><code>not</code> または <code>〜</code></td><td>否定</td><td><code>not (x = 0)</code></td></tr>
+</table>
+<div class="warn">⚠️ <code>&amp;&amp;</code> <code>||</code> は使えない（仕様外）</div>
+
+<!-- ===== 日本語比較表現 ===== -->
+<h2 id="sec-jpexpr">日本語比較表現（StepBoard拡張）</h2>
+<p>IPA仕様の比較演算子（<code>≦</code> <code>≧</code> <code>＜</code> <code>＞</code> <code>＝</code> <code>≠</code>）の代わりに、日本語の比較表現を条件式に使用できる。</p>
+
+<div class="note">⚠️ 日本語比較表現はIPA公式仕様にはない <strong>StepBoard独自の拡張機能</strong>です。試験問題では IPA仕様の演算子を使ってください。</div>
+
+<h3>対応している表現</h3>
+<table>
+  <tr><th>日本語表現</th><th>対応する演算子</th><th>例</th></tr>
+  <tr><td><code>X が Y より小さい</code></td><td><code>X ＜ Y</code></td><td><code>i が n より小さい</code></td></tr>
+  <tr><td><code>X が Y より大きい</code></td><td><code>X ＞ Y</code></td><td><code>i が 0 より大きい</code></td></tr>
+  <tr><td><code>X が Y 以上</code></td><td><code>X ≧ Y</code></td><td><code>c[i] が 50 以上</code></td></tr>
+  <tr><td><code>X が Y 以下</code></td><td><code>X ≦ Y</code></td><td><code>n が 100 以下</code></td></tr>
+  <tr><td><code>X が Y と等しい</code></td><td><code>X ＝ Y</code></td><td><code>s が "hello" と等しい</code></td></tr>
+  <tr><td><code>X が Y でない</code></td><td><code>X ≠ Y</code></td><td><code>x が 0 でない</code></td></tr>
+  <tr><td><code>X が Y と等しくない</code></td><td><code>X ≠ Y</code></td><td><code>x が -1 と等しくない</code></td></tr>
+</table>
+
+<h3>使用例</h3>
+<pre>整数型: i, k
+整数型の配列: c ← {61, 20, 30, 75, 12, 9, 93, 52}
+k ← 0
+i ← 0
+while (iが8より小さい)
+    if (c[i]が50以上)
+        k ← k + 1
+    endif
+    i ← i + 1
+endwhile
+表示する("50以上の要素数: " + k)</pre>
+
+<div class="note">💡 <code>X が Y より小さい</code> の「が」の前後にスペースがあってもなくても認識される。配列要素（<code>c[i]が50以上</code>）や変数同士の比較（<code>iがnより小さい</code>）にも対応している。</div>
+
+<h3>and / or との組み合わせ</h3>
+<p><code>and</code>（<code>∧</code>）や <code>or</code>（<code>∨</code>）と組み合わせた複合条件式でも使用できる。</p>
+<pre>/* 複合条件式の例 */
+while (nodeが7以下 and foundが0と等しい)
+    /* 処理 */
+endwhile
+
+if (iが0より大きい and iがnより小さい)
+    /* 処理 */
+endif</pre>
+<div class="note">💡 <code>and</code>/<code>or</code> を含む式では、まず <code>and</code>/<code>or</code> で分割してから各部分に日本語比較表現を適用する。</div>
+
+<!-- ===== 構造型 ===== -->
+<h2 id="sec-struct">構造型（StepBoard拡張）</h2>
+<p>複数のデータ型をひとまとめにして一つの大きな変数として扱うデータ型。ウィネットテキスト 第10章 データ構造の記述形式に準拠。</p>
+
+<div class="note">⚠️ 構造型はIPA公式仕様（Ver.5.0）に明記されていません。StepBoardの拡張機能です。</div>
+
+<h3>宣言形式</h3>
+<pre>/* スカラー構造体 */
+構造型: a（文字列型:name, 文字列型:addr, 文字列型:tel, 整数型:age）
+
+/* 構造型の配列 */
+構造型の配列: b（文字列型:name, 文字列型:addr, 文字列型:tel, 整数型:age）</pre>
+
+<h3>メンバーアクセス（ドット記法）</h3>
+<pre>/* スカラー構造体のメンバーへの代入・参照 */
+a.name ← "山田"
+a.age ← 33
+表示する(a.name + " " + a.age)
+
+/* 構造型配列のメンバーへの代入・参照 */
+b[1].name ← "田中"
+b[1].age ← 29
+表示する(b[1].name + " " + b[1].age)</pre>
+
+<h3>使用例（学生情報）</h3>
+<pre>構造型の配列: gakusei（文字列型:studentNo, 文字列型:name, 整数型:kokugo, 整数型:sugaku, 整数型:eigo）
+整数型: i
+gakusei[1].studentNo ← "1001"
+gakusei[1].name ← "山田 一郎"
+gakusei[1].kokugo ← 52
+gakusei[1].sugaku ← 71
+gakusei[1].eigo ← 46
+表示する(gakusei[1].name + " 合計:" + (gakusei[1].kokugo + gakusei[1].sugaku + gakusei[1].eigo))</pre>
+
+<div class="note">💡 変数ウォッチでは構造体メンバーは「構造体メンバー」「構造体配列メンバー」の各セクションに分けて表示される</div>
+
+<!-- ===== コメント ===== -->
+<h2 id="sec-comments">コメント</h2>
+<pre>/* これはコメントです */
+x ← 10  /* 行末コメントも可 */
+x ← 10  //* こちらの形式も可 *//</pre>
+<p>コメント内に <code>*</code> や <code>/</code> が含まれていても演算子エラーにはならない。</p>
+
+<!-- ===== デバッグ操作 ===== -->
+<h2 id="sec-debug">デバッグ操作</h2>
+<table>
+  <tr><th>操作</th><th>場所</th><th>説明</th></tr>
+  <tr><td>📋 コードビューを開く</td><td>エディタ下</td><td>コードビューパネルを表示する</td></tr>
+  <tr><td>▶ 実行開始</td><td>コードビュー</td><td>静的チェックを行い、問題がなければデバッグを開始する</td></tr>
+  <tr><td>→ ステップ</td><td>コードビュー</td><td>1行実行して一時停止する</td></tr>
+  <tr><td>▶▶ 続行</td><td>コードビュー</td><td>次のブレークポイントまで、またはプログラム終了まで実行する</td></tr>
+  <tr><td>↺ リセット</td><td>コードビュー</td><td>変数・出力をクリアして待機状態に戻す（コードビューは閉じない）</td></tr>
+  <tr><td>行クリック</td><td>コードビュー</td><td>ブレークポイントの設定・解除（赤丸で表示、その行で停止）</td></tr>
+  <tr><td>⏱ ステップ間隔</td><td>エディタ下</td><td>0〜5秒のスライダーでステップ速度を調整</td></tr>
+</table>
+<h3>変数ウォッチパネル</h3>
+<ul>
+  <li>ステップ実行中に変化した変数は<span style="color:#854f0b;font-weight:bold">黄色</span>でハイライト表示される</li>
+  <li>整数型・実数型・文字型・論理型を自動判別して表示する</li>
+  <li>論理型の値は <code>真</code> / <code>偽</code> で表示される</li>
+</ul>
+
+<!-- ===== トレースタブ ===== -->
+<h2 id="sec-visual">🎯 トレースタブ</h2>
+<p>右ペインの「<strong>🎯 トレース</strong>」タブを開くと、ステップ実行に連動して変数・配列・構造体の内容がリアルタイムで可視化される。プロジェクタでの講義や、データ構造の動きを直感的に理解したいときに活用できる。</p>
+
+<h3>表示内容</h3>
+<table>
+  <tr><th>種類</th><th>アイコン</th><th>表示形式</th></tr>
+  <tr><td>スカラー変数</td><td>📦</td><td>変数名と値のボックスが横に並ぶ</td></tr>
+  <tr><td>1次元配列</td><td>📋</td><td>インデックス番号付きのセルが横に並ぶ</td></tr>
+  <tr><td>2次元配列</td><td>🗂</td><td>行・列番号付きのグリッド（表）で表示</td></tr>
+  <tr><td>構造体（スカラー）</td><td>🏗</td><td>フィールド名付きのセルが横に並ぶ</td></tr>
+  <tr><td>構造体配列</td><td>🏗</td><td>行=インデックス・列=フィールドのグリッドで表示</td></tr>
+</table>
+
+<h3>ハイライトアニメーション</h3>
+<ul>
+  <li>ステップ実行のたびに値が変化したセル・変数が<strong>黄色</strong>でハイライトされる</li>
+  <li>約0.6秒後に元の白色に戻る</li>
+  <li>プロジェクタでの視認性を考慮した配色（白背景・濃い文字・黄色ハイライト）</li>
+</ul>
+
+<h3>表示タイミング</h3>
+<ul>
+  <li>「→ ステップ」: 1ステップごとに即時更新</li>
+  <li>「▶▶ 続行」（ステップ間隔 = 0秒）: 実行完了後に一括更新</li>
+  <li>「▶▶ 続行」（ステップ間隔 &gt; 0秒）: 毎ステップごとに更新（アニメーションが見える）</li>
+</ul>
+
+<div class="note">💡 配列・構造体の動きをアニメーションで見せたい場合は、ステップ間隔スライダーを <strong>0.5〜1秒</strong> に設定して「▶▶ 続行」を押すと、セルが埋まっていく様子が分かりやすく表示される。</div>
+
+<!-- ===== エラー ===== -->
+<h2 id="sec-errors">エラーへの対処</h2>
+<h3>静的チェックエラー（実行開始時）</h3>
+<ul>
+  <li>エラーのある行が<span style="color:#a32d2d;font-weight:bold">赤く</span>ハイライトされ、出力欄にエラー内容が表示される</li>
+  <li>複数のエラーがある場合はすべてまとめて表示される</li>
+  <li>エラーを修正してから再度「▶ 実行開始」を押す</li>
+</ul>
+<h3>よくあるエラーと対処法</h3>
+<table>
+  <tr><th>エラーメッセージ</th><th>原因と対処</th></tr>
+  <tr><td>endwhile がない / endfor がない</td><td>対応する <code>endwhile</code> または <code>endfor</code> を追加する</td></tr>
+  <tr><td>インデントエラー</td><td>ブロック内の字下げ幅を統一する</td></tr>
+  <tr><td>仕様外の演算子</td><td><code>*</code>→<code>×</code>、<code>/</code>→<code>÷</code>、<code>==</code>→<code>=</code> に直す</td></tr>
+  <tr><td>認識できない文</td><td>IPA疑似言語にない命令（for文の書き方の誤りなど）を確認する</td></tr>
+  <tr><td>変数宣言が実行文より後</td><td>すべての変数宣言をプログラム先頭にまとめる</td></tr>
+  <tr><td>無限ループを検出</td><td>ループの終了条件や変数の更新を見直す</td></tr>
+</table>
+
+<!-- ===== 2次元配列 ===== -->
+<h2 id="sec-array2">配列（2次元）</h2>
+<p>IPA疑似言語では2次元配列をサポートしている。要素番号は <strong>行番号, 列番号</strong> の順にカンマで区切って指定する。</p>
+
+<h3>宣言と初期化</h3>
+<pre>/* 宣言（1次元配列と同じ形式） */
+整数型の配列: matrix
+
+/* 一括初期化: 内側の {} が1行分 */
+matrix ← {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}
+
+/* 個別代入 */
+matrix[1, 1] ← 10   /* 1行1列目 */
+matrix[2, 3] ← 20   /* 2行3列目 */</pre>
+
+<h3>要素アクセス</h3>
+<pre>/* 参照 */
+x ← matrix[i, j]
+
+/* 代入 */
+matrix[i, j] ← x + 1
+
+/* 未定義の値 */
+matrix[i, j] ← 未定義の値</pre>
+
+<h3>行数・列数の取得（StepBoard拡張）</h3>
+<div class="note">⚠️ <code>の行数</code> と <code>の列数</code> はIPA公式仕様にはない <strong>StepBoard独自の拡張機能</strong>です。試験問題では行数・列数を別変数で与える形式が一般的です。</div>
+<pre>整数型: rows, cols
+rows ← matrixの行数   /* 行数（= ユニークな行インデックスの個数）を取得 */
+cols ← matrixの列数   /* 列数（= ユニークな列インデックスの個数）を取得 */</pre>
+<div class="note">💡 <code>の行数</code> と <code>の列数</code> は配列添字の設定（0始まり/1始まり）に関わらず、実際に格納されているユニークな行・列の個数を返す。要素数として使用できる。<br>
+例: <code>matrix ← {{1,2,3},{4,5,6}}</code>（0始まり）→ <code>matrix[0,0]〜matrix[1,2]</code> に格納<br>
+→ <code>matrixの行数</code> = 2、<code>matrixの列数</code> = 3</div>
+<p>試験対策として行数・列数を明示する場合は以下の書き方を推奨：</p>
+<pre>整数型: ROWS, COLS
+ROWS ← 3
+COLS ← 3
+for (i を 1 から ROWS まで 1 ずつ増やす)
+    for (j を 1 から COLS まで 1 ずつ増やす)
+        /* 処理 */
+    endfor
+endfor</pre>
+
+<h3>2重ループでの全要素処理</h3>
+<pre>整数型の配列: matrix
+整数型: i, j, sum
+matrix ← {{1,2,3},{4,5,6},{7,8,9}}
+sum ← 0
+for (i を 1 から matrixの行数 まで 1 ずつ増やす)
+    for (j を 1 から matrixの列数 まで 1 ずつ増やす)
+        sum ← sum + matrix[i,j]
+    endfor
+endfor
+表示する("合計: " + sum)   /* 45 */</pre>
+
+<div class="note">💡 <strong>配列添字ラジオボタンの効果</strong><br>
+「配列添字」の設定は2次元配列の一括初期化 <code>{{...}}</code> にも影響する。<br>
+1始まり設定: <code>matrix[1,1]</code>〜<code>matrix[行数,列数]</code><br>
+0始まり設定: <code>matrix[0,0]</code>〜<code>matrix[行数-1,列数-1]</code></div>
+
+<div class="note">💡 変数ウォッチでは2次元配列の要素は「配列要素（2次元）」セクションに分けて表示される</div>
+
+<!-- ===== 文字列型 ===== -->
+<h2 id="sec-string">文字列型</h2>
+<h3>宣言</h3>
+<pre>文字列型: s, msg
+文字型: c          /* 1文字を扱う場合 */</pre>
+
+<h3>文字列操作一覧</h3>
+<table>
+  <tr><th>操作</th><th>書き方</th><th>例・結果</th></tr>
+  <tr><td>文字数取得</td><td><code>変数の文字数</code></td><td><code>"hello"の文字数</code> → 5</td></tr>
+  <tr><td>1文字取り出し</td><td><code>変数のI文字目</code>（1始まり）</td><td><code>sの1文字目</code> → 先頭文字</td></tr>
+  <tr><td>部分文字列</td><td><code>変数のI文字目からJ文字取り出す</code></td><td><code>sの2文字目から3文字取り出す</code></td></tr>
+  <tr><td>文字列結合</td><td><code>変数 + 変数</code> または <code>"文字列"</code></td><td><code>s + " World"</code></td></tr>
+  <tr><td>数値→文字列</td><td><code>変数を文字列に変換する</code></td><td><code>42を文字列に変換する</code> → "42"</td></tr>
+  <tr><td>文字列→数値</td><td><code>変数を数値に変換する</code></td><td><code>"123"を数値に変換する</code> → 123</td></tr>
+</table>
+
+<h3>文字列比較</h3>
+<pre>if (s ＝ "hello")         /* 等しい */
+if (s ≠ "world")          /* 等しくない */
+if (s ＜ t)               /* 辞書順で s が t より前 */</pre>
+
+<h3>使用例</h3>
+<pre>文字列型: s, sub
+整数型: n, i
+s ← "Hello"
+n ← sの文字数          /* n = 5 */
+表示する(sの1文字目)    /* "H" */
+sub ← sの2文字目から4文字取り出す   /* "ello" */
+表示する(sub)</pre>
+
+<div class="note">💡 文字列型変数に数値を代入した場合は自動的に文字列に変換される。逆に整数型変数に文字列を代入すると数値として解釈される（変換できない場合は 0）</div>
+
+<!-- ===== 制限事項 ===== -->
+<h2 id="sec-limits">制限事項・注意事項</h2>
+<ul>
+  <li><strong>break 文</strong>: IPA公式仕様外だが、このデバッガーでは拡張機能として動作する</li>
+  <li><strong>do-while</strong>: ✓ 対応。詳細は「繰り返し（do-while）」セクション参照</li>
+  <li><strong>switch</strong> 文: 未対応。<code>if</code> / <code>elseif</code> / <code>else</code> で代替する</li>
+  <li><strong>多次元配列</strong>: 未対応。1次元配列のみ使用できる</li>
+  <li><strong>文字列型変数</strong>: <code>文字列型</code> として宣言可。文字数取得・部分文字列・数値変換などの操作に対応。詳細は「文字列型」セクション参照</li>
+  <li><strong>入力（キーボード）</strong>: 未対応。変数の初期値は宣言時または代入で設定する</li>
+  <li><strong>ステップ実行と関数</strong>: 文レベルの関数呼び出し（<code>result ← func()</code>）はステップで関数内に入れる。式中の関数呼び出し（<code>x × func(n)</code>）は一括実行される</li>
+  <li><strong>再帰の深さ</strong>: 深い再帰はブラウザのスタック制限に達する場合がある</li>
+    <li><strong>配列添字の設定</strong>: <code>{...}</code>での一括初期化・要素数取得・末尾追加の3操作に影響する。個別の <code>arr[i]</code> アクセスには影響しない。詳細はヘルプの「配列」セクション参照</li>
+
+</ul>
+
+<!-- ===== バージョン履歴 ===== -->
+<h2 id="sec-changelog">バージョン履歴</h2>
+<table>
+  <tr><th>バージョン</th><th>主な変更内容</th></tr>
+  <tr><td><strong>v2.1</strong></td><td>
+    構造型（レコード型）対応（<code>構造型:</code> 宣言・ドット記法）、
+    サンプル s13〜s17 追加（構造型・スタック・キュー・リスト構造・木構造）、
+    🎯 トレースタブに構造体・構造体配列の表示を追加、
+    日本語比較表現を <code>and</code>/<code>or</code> との複合条件に対応、
+    複数行ブロックコメント・関数後メイン処理のインデントチェック修正
+  </td></tr>
+  <tr><td>v2.0</td><td>
+    トレースタブ追加、do-while（後判定ループ）対応、2次元配列対応（<code>matrix[i,j]</code>）、
+    日本語比較表現対応、エラーメッセージに行番号付加、
+    関数から配列を返すときの arrayBase 対応修正
+  </td></tr>
+</table>
+
+<!-- ===== ハッシュ法 ===== -->
+<h2 id="sec-hash">ハッシュ法</h2>
+<p>ハッシュ法はデータをハッシュ関数で変換して得たインデックスに直接格納・探索する方法。平均的に1回の比較で目的のデータに到達できる。</p>
+
+<h3>オープンアドレス法（線形探索法）</h3>
+<p>衝突（同じインデックスになるデータが複数ある）したとき、次の空きスロットを順番に探して格納する方法。</p>
+<pre>/* ハッシュ関数の例（1始まりインデックス） */
+h ← (val mod SIZE) + 1
+
+/* 衝突時に次のスロットへ */
+h ← (h mod SIZE) + 1</pre>
+
+<table>
+  <tr><th>操作</th><th>平均計算量</th><th>最悪計算量</th></tr>
+  <tr><td>格納（insert）</td><td>O(1)</td><td>O(n)（表が満杯に近いとき）</td></tr>
+  <tr><td>探索（search）</td><td>O(1)</td><td>O(n)</td></tr>
+</table>
+
+<div class="note">💡 <strong>ハッシュ表のサイズは素数にすること</strong>を推奨。衝突が分散しやすくなる<br>
+💡 <strong>負荷率（格納数÷表サイズ）は0.7以下</strong>を目安にするとパフォーマンスが安定する</div>
+
+<h3>チェイン法</h3>
+<p>衝突したデータを連結リスト（チェイン）でつないで同じスロットに複数格納する方法。配列と <code>next</code> ポインタ配列を組み合わせて疑似的に実装できる。</p>
+<pre>/* 複数配列でチェインを模擬 */
+整数型の配列: table   /* 各スロットの値 */
+整数型の配列: next    /* 次ノードのインデックス（-1=末尾） */
+整数型の配列: head    /* 各ハッシュ値の先頭インデックス */</pre>
+<p>基本情報技術者試験では主に科目Aの概念問題として出題され、科目Bの疑似言語実装問題としてはオープンアドレス法が中心。</p>
+
+<h3>線形探索との違い</h3>
+<table>
+  <tr><th></th><th>線形探索法</th><th>ハッシュ法（オープンアドレス）</th></tr>
+  <tr><td>格納方法</td><td>配列に順番通り</td><td>ハッシュ関数で位置を計算</td></tr>
+  <tr><td>探索方法</td><td>先頭から順番に比較</td><td>ハッシュ値の位置を直接参照</td></tr>
+  <tr><td>平均比較回数</td><td>n÷2回</td><td>ほぼ1回</td></tr>
+  <tr><td>前提条件</td><td>なし</td><td>ハッシュ表サイズを事前に確保</td></tr>
+</table>
+
+<!-- ===== 未対応の機能 ===== -->
+<h2 id="sec-unsupported">未対応の機能・アルゴリズム・データ構造</h2>
+<p>このデバッガーが現時点で対応していない主な機能を以下に示す。授業で扱う際の参考にしてください。</p>
+
+<h3>制御構文</h3>
+<table>
+  <tr><th>機能</th><th>代替手段</th></tr>
+  <tr><td>do-while（後判定ループ）</td><td>✓ 対応（「繰り返し（do-while）」セクション参照）</td></tr>
+  <tr><td>switch / case 文</td><td>if / elseif / else で代替</td></tr>
+  <tr><td>continue（ループ継続）</td><td>if で処理をスキップして代替</td></tr>
+  <tr><td>goto 文</td><td>構造化プログラミングの観点から不使用を推奨</td></tr>
+</table>
+
+<h3>データ構造</h3>
+<table>
+  <tr><th>データ構造</th><th>状況</th></tr>
+  <tr><td>2次元配列</td><td>✓ 対応（<code>matrix[i,j]</code> 形式・サンプルあり）</td></tr>
+  <tr><td>3次元以上の配列</td><td>未対応</td></tr>
+  <tr><td>do-while（後判定ループ）</td><td>✓ 対応（下記「繰り返し」セクション参照）</td></tr>
+  <tr><td>レコード型（構造体）</td><td>✓ 対応（<code>構造型:</code> 宣言・ドット記法。サンプル13参照）</td></tr>
+  <tr><td>スタック（push/pop）</td><td>✓ 対応（配列＋整数型変数で実装。サンプル14参照）</td></tr>
+  <tr><td>キュー（enqueue/dequeue）</td><td>✓ 対応（配列＋整数型変数で実装。サンプル15参照）</td></tr>
+  <tr><td>連結リスト</td><td>✓ 対応（構造型配列で実装。サンプル16参照）</td></tr>
+  <tr><td>木構造</td><td>✓ 対応（配列の添字で親子関係を表現。サンプル17参照）</td></tr>
+  <tr><td>グラフ構造</td><td>未対応</td></tr>
+</table>
+
+<h3>アルゴリズム</h3>
+<table>
+  <tr><th>アルゴリズム</th><th>状況</th></tr>
+  <tr><td>線形探索・二分探索</td><td>✓ 対応（サンプルあり）</td></tr>
+  <tr><td>バブルソート・選択ソート・挿入ソート</td><td>✓ 対応（選択ソートサンプルあり）</td></tr>
+  <tr><td>クイックソート・マージソート</td><td>△ 再帰で記述可能だが多次元配列が使えないため制限あり</td></tr>
+  <tr><td>ハッシュ法（オープンアドレス法）</td><td>✓ 対応（サンプルあり）</td></tr>
+  <tr><td>ハッシュ法（チェイン法）</td><td>△ 複数配列で模擬実装は可能</td></tr>
+  <tr><td>木の探索（2分探索木）</td><td>✓ 対応（サンプル17参照）</td></tr>
+  <tr><td>深さ優先・幅優先探索</td><td>△ スタック・キューを使った基本的な実装は可能</td></tr>
+  <tr><td>動的計画法</td><td>△ 配列を使った基本的な実装は可能</td></tr>
+</table>
+
+<h3>その他</h3>
+<table>
+  <tr><th>機能</th><th>状況</th></tr>
+  <tr><td>乱数生成</td><td>未対応</td></tr>
+  <tr><td>ファイル入出力</td><td>未対応（入出力は 入力する / 表示する のみ）</td></tr>
+  <tr><td>例外処理（try/catch）</td><td>未対応</td></tr>
+  <tr><td>クラス・オブジェクト指向</td><td>未対応</td></tr>
+  <tr><td>型変換（キャスト）</td><td>△ を数値に変換する / を文字列に変換する で対応</td></tr>
+  <tr><td>ビット演算</td><td>未対応</td></tr>
+</table>
+
+<div class="note">💡 上記の未対応機能については、授業・試験での疑似言語記述はできますが、このデバッガーでの実行確認はできません。今後のバージョンアップで順次対応予定です。</div>
+
+<p style="margin-top:28px;font-size:12px;color:#aaa;text-align:center">
+  StepBoard v2.1 &nbsp;|&nbsp; 
+  IPA「基本情報技術者試験」科目B 疑似言語仕様 Ver.5.0 準拠（一部拡張）
+</p>
+</div>
+</body>
+</html>`
+}
+
+function setArrayBase(base){
+  arrayBase=base
+  const hint=document.getElementById('arr-base-hint')
+  if(hint)hint.textContent=base===0?'（array[0]〜array[n-1]）':'（array[1]〜array[n]）'
+}
+
+async function fileOpen(){
+  if(window.showOpenFilePicker){
+    // File System Access API（Chrome/Edge）
+    try{
+      const [handle]=await window.showOpenFilePicker({
+        types:[{description:'疑似言語ファイル',accept:{'text/plain':['.txt','.pseudo','.ipa']}}],
+        multiple:false
+      })
+      fileHandle=handle
+      const file=await handle.getFile()
+      const text=await file.text()
+      document.getElementById('src').value=text
+      setFilenameLabel(file.name)
+      document.getElementById('sample-sel').value=''
+      resetDebug()
+    }catch(e){
+      if(e.name!=='AbortError')console.error(e)
+    }
+  } else {
+    // フォールバック: 従来の input[file]
+    document.getElementById('file-input').click()
+  }
+}
+
+function fileLoaded(input){
+  const file=input.files[0]
+  if(!file)return
+  fileHandle=null  // input経由のときはハンドルなし
+  const reader=new FileReader()
+  reader.onload=e=>{
+    document.getElementById('src').value=e.target.result
+    setFilenameLabel(file.name)
+    document.getElementById('sample-sel').value=''
+    resetDebug()
+    updateLineNos()
+  }
+  reader.readAsText(file,'UTF-8')
+  input.value=''
+}
+
+async function fileSave(){
+  const src=document.getElementById('src').value
+  if(!src.trim())return
+  if(window.showSaveFilePicker){
+    // File System Access API（Chrome/Edge）
+    try{
+      // ラベルが（未保存）なら fileHandle を強制クリア（新規選択後の上書き防止）
+      const labelEl=document.getElementById('filename-label')
+      if(labelEl&&labelEl.textContent==='（未保存）') fileHandle=null
+      if(!fileHandle){
+        // 初回または新規: 保存先を選ぶダイアログ
+        const label=labelEl?labelEl.textContent:''
+        const suggestedName=(label&&label!=='（未保存）')?label:'program.txt'
+        fileHandle=await window.showSaveFilePicker({
+          suggestedName,
+          types:[{description:'テキストファイル',accept:{'text/plain':['.txt','.pseudo','.ipa']}}]
+        })
+      }
+      // ファイルに書き込む
+      const writable=await fileHandle.createWritable()
+      await writable.write(src)
+      await writable.close()
+      setFilenameLabel(fileHandle.name)
+      // 一時的に「保存しました」と表示
+      const btn=document.querySelector('button.file-btn[onclick="fileSave()"]')
+      if(btn){const orig=btn.textContent;btn.textContent='✓ 保存完了';setTimeout(()=>btn.textContent=orig,1500)}
+    }catch(e){
+      if(e.name!=='AbortError')console.error(e)
+    }
+  } else {
+    // フォールバック: ダウンロード方式
+    const label=document.getElementById('filename-label').textContent
+    const name=label||'program.txt'
+    const blob=new Blob([src],{type:'text/plain;charset=utf-8'})
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(blob)
+    a.download=name
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+}
+
+function setFilenameLabel(name){
+  const el=document.getElementById('filename-label')
+  if(el)el.textContent=name
+}
+
+function resetDebug(){
+  lines=[];pc=0;vars={};output=[];running=false;finished=false
+  loopStack=[];ifStack=[];declaredVars=new Set();varTypes={};functions={};globalVars=new Set()
+  // arrayBase はリセットしない（ユーザー設定を維持）
+  renderCode([]);renderVars({});renderVisual({},{});renderOutput([])
+  // コードビューは閉じずにコードを再表示（実行前の状態に戻す）
+  const _ov=document.getElementById('code-overlay')
+  if(_ov&&_ov.style.display!=='none'){
+    const _src=document.getElementById('src')
+    const _ls=_src?_src.value.split('\n'):[]
+    renderCode(_ls)
+  }
+
+  setStatus('','待機中')
+
+}
+
+function setStatus(cls,text){
+  document.getElementById('sdot').className='sdot '+cls
+  document.getElementById('stext').textContent=text
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+// ===========================================================
+//  静的バリデーション（実行前に全行チェック）
+// ===========================================================
+
+// IPA仕様で認められた文の先頭パターン
+const VALID_STMT_PATTERNS=[
+  /^\/\*/,                        // コメント開始
+  /^\*/,                          // コメント継続
+  /^[整実文論]/,                   // 変数宣言
+  /^文字列型/,                      // 文字列型変数宣言
+  /^構造型/,                        // 構造型宣言
+  /^.+←.+/,                      // 代入（配列初期化 {..} も含む）
+  /^表示する\(/,                   // 出力
+  /^入力する\(/,                   // 入力
+  /^while\s*\(/,                  // while（前判定・後判定の終端）
+  /^do$/,                          // do-while の開始
+  /^endwhile$/,                   // endwhile
+  /^if\s*\(/,                     // if
+  /^elseif\s*\(/,                 // elseif
+  /^else$/,                       // else
+  /^endif$/,                      // endif
+  /^for\s*\(/,                    // for
+  /^endfor$/,                     // endfor
+  /^break$/,                      // break（ループ中断）
+  /^○/,                           // 関数定義
+  /^return\b/,                    // return
+  /^.+の文字数$/,                  // 文字数取得
+  /^.+の行数$/,                    // 2次元配列行数取得
+  /^.+の列数$/,                    // 2次元配列列数取得
+  /^.+を数値に変換する$/,          // 数値変換
+  /^.+を文字列に変換する$/,        // 文字列変換
+  /^\w+の末尾に.+を追加する$/,     // 配列末尾追加
+  /^\w+から.+を削除する$/,         // 配列要素削除
+  /^[\w぀-鿿豈-﫿゠-ヿ]+\(.+\)$/,  // 手続き呼び出し（戻り値なし）
+  /^\w+(\[\w+\])?\.\w+\s*←/,                               // 構造体メンバー代入
+  /^大域(?:変数)?\s*[：:]/,                                   // 大域変数宣言（大域: / 大域変数: 両形式）
+]
+
+// IPA仕様外だと判断するキーワード（先頭一致）
+const INVALID_KEYWORDS=[
+
+  {pat:/^print\b/i, msg:'print文はIPA疑似言語の仕様にありません。「表示する()」を使ってください'},
+  {pat:/^puts\b/i,  msg:'puts文はIPA疑似言語の仕様にありません。「表示する()」を使ってください'},
+  {pat:/^echo\b/i,  msg:'echo文はIPA疑似言語の仕様にありません。「表示する()」を使ってください'},
+  {pat:/^function\b/i,msg:'function宣言はIPA疑似言語の仕様にありません'},
+  {pat:/^def\b/i,   msg:'def文はIPA疑似言語の仕様にありません'},
+  {pat:/^class\b/i, msg:'class宣言はIPA疑似言語の仕様にありません'},
+  {pat:/^switch\b/i,msg:'switch文はIPA疑似言語の仕様にありません。if文を使ってください'},
+  {pat:/^case\b/i,  msg:'case文はIPA疑似言語の仕様にありません。if文を使ってください'},
+
+  {pat:/^repeat\b/i,msg:'repeat文はIPA疑似言語の仕様にありません。while文を使ってください'},
+  {pat:/^until\b/i, msg:'until文はIPA疑似言語の仕様にありません。while文を使ってください'},
+
+  {pat:/^import\b/i,msg:'import文はIPA疑似言語の仕様にありません'},
+]
+
+// 代入左辺が有効か（変数名 or 配列要素）
+
+// StepBoard v2.1 - Interpreter
+// IPA疑似言語インタープリタ・式評価・静的チェック
+
+function isValidLhs(lhs){
+  lhs=lhs.trim()
+  // スカラー変数 / 1次元配列 arr[i] / 2次元配列 arr[i,j]
+  // 構造体メンバー a.name / 構造体配列メンバー arr[i].name
+  return /^\w+$/.test(lhs)
+      || /^\w+\[.+\]$/.test(lhs)
+      || /^\w+\[.+,.+\]$/.test(lhs)
+      || /^\w+\.\w+$/.test(lhs)
+      || /^\w+\[.+\]\.\w+$/.test(lhs)
+}
+
+/**
+ * 静的バリデーション
+ * エラーがあれば {line:0-index, msg:string} の配列を返す（空配列=OK）
+ */
+function staticValidate(ls){
+  const errors=[]
+  const E=(lineIdx,msg)=>errors.push({line:lineIdx,msg})
+
+  // --- パス1: コメント除去して有効行インデックスを収集 ---
+  let inBlockComment=false
+  const active=[]  // {idx, text} コメント外の有効行
+  for(let i=0;i<ls.length;i++){
+    const t=ls[i].trim()
+    if(!t){active.push({idx:i,text:'',blank:true});continue}
+    if(inBlockComment){
+      if(t.includes('*/'))inBlockComment=false
+      active.push({idx:i,text:'',comment:true});continue
+    }
+    if(t.startsWith('/*')){
+      if(!t.includes('*/'))inBlockComment=true
+      active.push({idx:i,text:'',comment:true});continue
+    }
+    active.push({idx:i,text:t})
+  }
+
+  if(inBlockComment){
+    E(ls.length-1,'コメントが閉じられていません（「*/」がありません）')
+  }
+
+  // --- パス2: IPA仕様外キーワード & 認識不能文のチェック ---
+  let declPhase=true  // 宣言フェーズ中か
+  for(const {idx,text,blank,comment} of active){
+    if(blank||comment)continue
+    const t=text
+
+    // インラインコメントを除去したクリーン版（パターン照合に使用）
+    const tClean=t.replace(/\/\*.*?\*\//g,'').replace(/\/\/.*$/,'').trim()
+
+    // IPA仕様外キーワード
+    let foundInvalid=false
+    for(const {pat,msg} of INVALID_KEYWORDS){
+      if(pat.test(tClean)){E(idx,msg);foundInvalid=true;break}
+    }
+    if(foundInvalid)continue
+
+    // 宣言フェーズ管理（宣言は実行文より前、または関数定義内の先頭でなければならない）
+    const isDeclLine=isDecl(tClean)
+    const isFuncDef=/^○/.test(tClean)
+    if(isFuncDef)declPhase=true    // 関数定義開始でフェーズをリセット
+    if(!isDeclLine&&!isFuncDef)declPhase=false
+    if(isDeclLine&&!declPhase){
+      E(idx,'変数宣言は実行文より前に記述してください（IPA仕様ではプログラム先頭に宣言をまとめます）')
+      continue
+    }
+
+    if(isDeclLine)continue  // 宣言行はここで終わり
+
+    // 有効文パターンに一致するか（コメント除去済みの tClean で照合）
+    const matched=VALID_STMT_PATTERNS.some(p=>p.test(tClean))
+    if(!matched){
+      E(idx,`IPA疑似言語として認識できない文です: 「${t.length>40?t.slice(0,40)+'…':t}」`)
+      continue
+    }
+
+    // 代入文: 左辺チェック（宣言行は除く）
+    if(/←/.test(tClean)&&!isDeclLine&&!/^while\s*\(/.test(tClean)&&!/^if\s*\(/.test(tClean)&&!/^elseif\s*\(/.test(tClean)){
+      const arrowIdx=tClean.indexOf('←')
+      const lhs=tClean.slice(0,arrowIdx)
+      if(!isValidLhs(lhs)){
+        E(idx,`代入の左辺が不正です: 「${lhs.trim()}」— 左辺は変数名または配列要素（例: a[1]）でなければなりません`)
+      }
+    }
+
+    // while/if/elseif条件の括弧チェック（コメント除去後のtCleanで判定）
+    if(/^while\b/.test(tClean)&&!/^while\s*\(.+\)$/.test(tClean)){
+      E(idx,'while文の条件式は括弧で囲んでください（例: while (i ≦ n)）')
+    }
+    if(/^if\b/.test(tClean)&&!/^if\s*\(.+\)$/.test(tClean)){
+      E(idx,'if文の条件式は括弧で囲んでください（例: if (x > 0)）')
+    }
+    if(/^elseif\b/.test(tClean)&&!/^elseif\s*\(.+\)$/.test(tClean)){
+      E(idx,'elseif文の条件式は括弧で囲んでください（例: elseif (x > 0)）')
+    }
+
+    // 表示する の括弧チェック
+    if(t.startsWith('表示する')&&!/^表示する\(.+\)$/.test(t)){
+      E(idx,'「表示する」の引数は括弧で囲んでください（例: 表示する(x) / 表示する(x, y, sep=",") / 表示する(f"{x:.2f}")）')
+    }
+
+    // 仕様外演算子チェック（文字列リテラルとインラインコメントを除外してから検査）
+    const tNoStr=t.replace(/\/\*.*?\*\//g,'').replace(/\/\/.*$/,'').replace(/"[^"]*"|'[^']*'/g,'""')
+    const INVALID_OPS=[
+      {re:/<>/,      sym:'<>',  alt:'≠'},
+      {re:/==/,      sym:'==',  alt:'='},
+      {re:/!=/,      sym:'!=',  alt:'≠'},
+      {re:/&&/,      sym:'&&',  alt:'∧ または and'},
+      {re:/\|\|/,    sym:'||',  alt:'∨ または or'},
+      {re:/\+\+/,    sym:'++',  alt:'変数 ← 変数 + 1'},
+      {re:/(?<![←\-])\-\-/,sym:'--',alt:'変数 ← 変数 - 1'},
+      {re:/(?<![×÷])\*/,    sym:'*',  alt:'×'},
+      {re:/(?<![←])\/(?!\/)/,sym:'/', alt:'÷'},
+    ]
+    for(const {re,sym,alt} of INVALID_OPS){
+      if(re.test(tNoStr)){
+        const hint=alt?`IPA疑似言語では「${alt}」を使ってください`:'IPA疑似言語の仕様にない演算子です'
+        E(idx,`仕様外の演算子「${sym}」が使われています — ${hint}`)
+        break
+      }
+    }
+  }
+
+  // --- パス3: ブロック対応チェック ---
+  const wStack=[]  // while/for/do のネスト
+  const iStack=[]  // if のネスト（状態: 'if'|'else'）
+
+  for(const {idx,text,blank,comment} of active){
+    if(blank||comment)continue
+    const t=text
+
+    if(t==='do'){
+      wStack.push({type:'do',idx})
+    } else if(/^while\s*\(/.test(t)){
+      // 直近フレームが do なら後判定の終端（endwhileは不要）
+      if(isDoEnd(ls,idx)&&wStack.length>0&&wStack[wStack.length-1].type==='do'){
+        wStack.pop()
+      } else {
+        wStack.push({type:'while',idx})
+      }
+    } else if(/^for\s*\(/.test(t)){
+      wStack.push({type:'for',idx})
+    } else if(t==='endfor'){
+      if(wStack.length===0){
+        E(idx,'対応する for がない endfor です')
+      } else {
+        wStack.pop()
+      }
+    } else if(t==='break'){
+      if(wStack.length===0){
+        E(idx,'break はループ（while/for）の中でのみ使えます')
+      }
+    } else if(t==='endwhile'){
+      if(wStack.length===0){
+        E(idx,'対応する while がない endwhile です')
+      } else {
+        wStack.pop()
+      }
+    } else if(/^if\s*\(/.test(t)){
+      iStack.push({idx,state:'if'})
+    } else if(/^elseif\s*\(/.test(t)){
+      if(iStack.length===0){
+        E(idx,'対応する if がない elseif です')
+      } else {
+        const top=iStack[iStack.length-1]
+        if(top.state==='else'){
+          E(idx,'else の後に elseif を書くことはできません')
+        }
+        // state は 'if' のまま（elseif が続いても良い）
+      }
+    } else if(t==='else'){
+      if(iStack.length===0){
+        E(idx,'対応する if がない else です')
+      } else {
+        const top=iStack[iStack.length-1]
+        if(top.state==='else'){
+          E(idx,'else が重複しています（1つの if ブロックに else は1つだけ）')
+        } else {
+          top.state='else'
+        }
+      }
+    } else if(t==='endif'){
+      if(iStack.length===0){
+        E(idx,'対応する if がない endif です')
+      } else {
+        iStack.pop()
+      }
+    }
+  }
+
+  // 閉じていないブロック
+  for(const w of wStack){
+    const msg=w.type==='do'?'この do に対応する while(条件) がありません（do と同じ字下げで書いてください）'
+             :w.type==='for'?'この for に対応する endfor がありません'
+             :'この while に対応する endwhile がありません'
+    E(w.idx,msg)
+  }
+  for(const {idx} of iStack){
+    E(idx,'この if に対応する endif がありません')
+  }
+
+  // --- パス4: インデントチェック ---
+  // ブロック対応エラーがあると深さの計算が崩れるため、既にエラーがある場合はスキップ
+  if(errors.length===0){
+    indentValidate(ls, active, E)
+  }
+
+  return errors
+}
+
+/**
+ * インデントチェック
+ * IPAルール:
+ *  - while/if/elseif/else/endwhile/endif/宣言/トップレベル文 は
+ *    現在のブロック深さに応じた「期待インデント」に一致しなければならない
+ *  - ブロック本体（while〜endwhile、if〜endif の内側）は
+ *    ヘッダより1段深くなければならない
+ *  - elseif/else/endwhile/endif はヘッダ（while/if）と同じ深さでなければならない
+ *
+ * インデント単位: コード全体で最初に使われた字下げ幅を基準とし、
+ * 1段 = その幅のスペース数とする。タブは4スペースに換算する。
+ */
+function indentValidate(ls, active, E){
+  // 実行可能行（空行・コメント除く）だけを対象にする
+  const execLines=active.filter(a=>!a.blank&&!a.comment)
+  if(execLines.length===0)return
+
+  // タブを4スペースに換算してインデント量（スペース数）を返す
+  function indentOf(raw){
+    let n=0
+    for(const c of raw){
+      if(c===' ')n++
+      else if(c==='\t')n+=4
+      else break
+    }
+    return n
+  }
+
+  // インデント単位: スコープ（トップレベル/関数）ごとに個別に推測する
+  // → グローバルな unit は使わず、スタックフレームごとに unit を保持する
+
+  // ネストスタック: {type, headerIndent, bodyIndent, unit} を積む
+  const stack=[]
+  function expectedIndent(){
+    return stack.length===0?0:stack[stack.length-1].bodyIndent
+  }
+  // 現在スコープの unit を取得
+  function currentUnit(){
+    // スタックを遡って最初の unit を返す
+    for(let i=stack.length-1;i>=0;i--){
+      if(stack[i].unit!==undefined)return stack[i].unit
+    }
+    return 4  // デフォルト
+  }
+  // 次の実行文のインデントから unit を推測する
+  function guessUnit(headerIdx, execLines, ls){
+    for(let i=headerIdx+1;i<execLines.length;i++){
+      const ni=indentOf(ls[execLines[i].idx])
+      const hi=indentOf(ls[execLines[headerIdx].idx])
+      if(ni>hi)return ni-hi
+    }
+    return 4
+  }
+
+  for(let ei=0;ei<execLines.length;ei++){
+    const {idx,text}=execLines[ei]
+    const raw=ls[idx]
+    const actual=indentOf(raw)
+    const t=text
+
+    // ○ 関数定義行: スタックをクリアして関数本体用フレームを積む
+    if(/^○/.test(t)){
+      while(stack.length)stack.pop()
+      // 関数本体の unit を ○行直後の実行文から推測
+      const funcUnit=guessUnit(ei,execLines,ls)
+      stack.push({type:'func',headerIndent:actual,bodyIndent:actual+funcUnit,unit:funcUnit})
+      continue
+    }
+
+    // funcフレーム内でインデントがヘッダ以下になったら関数終了（メイン処理に戻る）
+    if(stack.length>0&&stack[stack.length-1].type==='func'){
+      const fframe=stack[stack.length-1]
+      if(actual<=fframe.headerIndent){
+        stack.pop()
+      }
+    }
+    // 関数内の宣言行・return文はインデントチェックをスキップ
+    // （関数本体の字下げは ○ 行基準で管理するが、宣言と return は自由）
+    if(isDecl(t)||/^return\b/.test(t)||t==='break')continue
+
+    if(t==='do'){
+      // do（後判定ループの開始）: 本体は1段深く、終端の while(条件) は do と同じ深さ
+      const exp=expectedIndent()
+      if(actual!==exp){
+        E(idx,`インデントエラー: do のインデントが正しくありません（期待: ${exp}スペース、実際: ${actual}スペース）`)
+      }
+      const u=guessUnit(ei,execLines,ls)||currentUnit()
+      stack.push({type:'do',headerIndent:actual,bodyIndent:actual+u,unit:u})
+    } else if(/^while\s*\(/.test(t)&&isDoEnd(ls,idx)&&stack.length>0&&stack[stack.length-1].type==='do'){
+      // 直近フレームが do なら後判定ループの終端（パス3・実行時と同じ判定）
+      const frame=stack[stack.length-1]
+      if(actual!==frame.headerIndent){
+        E(idx,`インデントエラー: 後判定の while は対応する do（${frame.headerIndent}スペース）と同じ深さにしてください（実際: ${actual}スペース）`)
+      }
+      stack.pop()
+    } else if(/^while\s*\(/.test(t)||/^for\s*\(/.test(t)){
+      const kw=/^for/.test(t)?'for':'while'
+      const exp=expectedIndent()
+      if(actual!==exp){
+        E(idx,`インデントエラー: ${kw} のインデントが正しくありません（期待: ${exp}スペース、実際: ${actual}スペース）`)
+      }
+      const u=guessUnit(ei,execLines,ls)||currentUnit()
+      stack.push({type:kw,headerIndent:actual,bodyIndent:actual+u,unit:u})
+    } else if(t==='endwhile'||t==='endfor'){
+      const kw=t==='endfor'?'for':'while'
+      if(stack.length>0&&stack[stack.length-1].type===kw){
+        const frame=stack[stack.length-1]
+        if(actual!==frame.headerIndent){
+          E(idx,`インデントエラー: ${t} は対応する ${kw}（${frame.headerIndent}スペース）と同じ深さにしてください（実際: ${actual}スペース）`)
+        }
+        stack.pop()
+      }
+      // 対応なしはパス3で検出済み
+    } else if(/^if\s*\(/.test(t)){
+      const exp=expectedIndent()
+      if(actual!==exp){
+        E(idx,`インデントエラー: if のインデントが正しくありません（期待: ${exp}スペース、実際: ${actual}スペース）`)
+      }
+      const u=guessUnit(ei,execLines,ls)||currentUnit()
+      stack.push({type:'if',headerIndent:actual,bodyIndent:actual+u,unit:u})
+    } else if(/^elseif\s*\(/.test(t)||t==='else'){
+      if(stack.length>0&&stack[stack.length-1].type==='if'){
+        const frame=stack[stack.length-1]
+        if(actual!==frame.headerIndent){
+          const kw=t==='else'?'else':'elseif'
+          E(idx,`インデントエラー: ${kw} は対応する if（${frame.headerIndent}スペース）と同じ深さにしてください（実際: ${actual}スペース）`)
+        }
+        // bodyIndentはそのまま維持（elseifのbodyも同じ深さ）
+      }
+    } else if(t==='endif'){
+      if(stack.length>0&&stack[stack.length-1].type==='if'){
+        const frame=stack[stack.length-1]
+        if(actual!==frame.headerIndent){
+          E(idx,`インデントエラー: endif は対応する if（${frame.headerIndent}スペース）と同じ深さにしてください（実際: ${actual}スペース）`)
+        }
+        stack.pop()
+      }
+    } else {
+      // 通常の実行文（代入・表示する・宣言など）
+      const exp=expectedIndent()
+      if(actual!==exp){
+        const ctx=stack.length>0
+          ?`${stack[stack.length-1].type} ブロック内は ${exp}スペースの字下げが必要です`
+          :`トップレベルの文は ${exp}スペース（字下げなし）にしてください`
+        E(idx,`インデントエラー: ${ctx}（実際: ${actual}スペース）`)
+      }
+    }
+  }
+}
+
+// ===========================================================
+//  実行開始
+// ===========================================================
+// do〜while(条件) の対応表: 後判定の終端 while は「直近の do と同じ字下げ」の while とする
+// （do 本体の中に前判定の while〜endwhile を書いても区別できるように）
+const _doLoopCache=new WeakMap()
+function doLoopMap(ls){
+  if(_doLoopCache.has(ls))return _doLoopCache.get(ls)
+  const ind=raw=>{let n=0;for(const c of raw){if(c===' ')n++;else if(c==='\t')n+=4;else break}return n}
+  const st=[],ends=new Set(),pair=new Map()
+  for(let i=0;i<ls.length;i++){
+    const t=ls[i].trim()
+    if(t==='do')st.push({i,ind:ind(ls[i])})
+    else if(/^while\s*\(/.test(t)&&st.length&&ind(ls[i])===st[st.length-1].ind){
+      const d=st.pop();ends.add(i);pair.set(d.i,i)
+    }
+  }
+  const r={ends,pair};_doLoopCache.set(ls,r);return r
+}
+function isDoEnd(ls,i){return doLoopMap(ls).ends.has(i)}
+function isComment(t){return t.startsWith('/*')||t.startsWith('*')||t.startsWith('//')}
+function isDecl(t){return (/^[整実文論]/.test(t)||/^文字列型/.test(t)||/^構造型/.test(t)||/^大域変数/.test(t)||/^大域[：:]/.test(t))&&t.includes(':')}
+
+function startDebug(){
+  const src=document.getElementById('src').value.trim()
+  if(!src)return
+  lines=src.split('\n').map(l=>l.trimEnd())
+
+  // --- 静的バリデーション ---
+  const errors=staticValidate(lines)
+  if(errors.length>0){
+    // コードビューを開いてエラー行をハイライト
+    openCodeWin()
+    renderCode(lines, errors.map(e=>e.line))
+    // エラーメッセージ出力
+    const msgs=[]
+    msgs.push({text:`静的チェックで ${errors.length} 件のエラーが見つかりました。実行を中止します。`,isErr:true})
+    for(const e of errors){
+      const lineContent=lines[e.line]?lines[e.line].trim().slice(0,40):''
+      msgs.push({text:`  行 ${e.line+1}: ${e.msg}${lineContent?' → 「'+lineContent+'」':''}`,isErr:true})
+    }
+    output=msgs
+    renderOutput(output)
+    setStatus('error',`構文エラー (${errors.length}件) — 修正後に再度「実行開始」を押してください`)
+    const _bs=document.getElementById('btn-step');if(_bs)_bs.disabled=true
+    const _bc=document.getElementById('btn-cont');if(_bc)_bc.disabled=true
+    running=false
+    return
+  }
+
+  // --- バリデーションOK → 実行準備 ---
+  pc=0;vars={};output=[];running=true;finished=false
+  loopStack=[];ifStack=[];declaredVars=new Set()
+  varTypes={};functions={};pendingReturn=undefined;callStack=[];globalVars=new Set()
+  scanFunctions()  // 関数定義を事前スキャン
+  renderCode(lines,[])
+  renderVars({})
+  renderOutput([{text:'— 実行開始 —',isInfo:true}])
+  openCodeWin()
+
+  setStatus('paused','デバッグ中 — ステップ実行してください')
+  // main() 関数が定義されていてトップレベルの実行文がなければ main() を自動呼び出し
+  const topExec=findNextExec(0)
+  if(functions['main']&&topExec>=lines.length){
+    // main() を最初の実行としてセット
+    pc=functions['main'].startLine
+    highlightLine()
+    // main の本体先頭へ進める（○main() 行自体はスキップ）
+    stepNext()
+  } else {
+    // 宣言行（pc=0 〜 topExec-1）を事前処理して変数を初期化する
+    // （大域変数を含む宣言行は findNextExec でスキップされ executeStep が処理しないため）
+    pc=0
+    while(pc<topExec){
+      const _t=lines[pc].trim()
+      if(_t&&!isComment(_t)&&isDecl(_t)){
+        executeStep()  // 宣言行を処理（pc++ される）
+      } else {
+        pc++
+      }
+    }
+    pc=topExec
+    highlightLine()
+  }
+}
+
+// for文の制御記述を解析
+// 対応形式:
+//   for (i を 1 から n まで 1 ずつ増やす)
+//   for (i を 1 から n まで 1 ずつ減らす)
+//   for (cnt: 1, n, 1)          ← カンマ区切り
+//   for (cnt: 1, n, -1)
+function parseForCtrl(t){
+  // for ( ... ) から内部を取り出す
+  const inner=t.match(/^for\s*\((.+)\)$/)
+  if(!inner)return null
+  const s=inner[1].trim()
+
+  // 形式1: var を start から end まで step ずつ増やす/減らす
+  const m1=s.match(/^(\w+)\s*を\s*(.+?)\s*から\s*(.+?)\s*まで\s*(.+?)\s*ずつ(増やす|減らす)$/)
+  if(m1){
+    const step=m1[5]==='減らす'?`-(${m1[4]})`:m1[4]
+    return {varName:m1[1],start:m1[2],end:m1[3],step}
+  }
+
+  // 形式2: var: start, end, step  (カンマ区切り)
+  const m2=s.match(/^(\w+)\s*:\s*(.+)$/)
+  if(m2){
+    const parts=m2[2].split(',').map(p=>p.trim())
+    if(parts.length===3)return {varName:m2[1],start:parts[0],end:parts[1],step:parts[2]}
+    if(parts.length===2)return {varName:m2[1],start:parts[0],end:parts[1],step:'1'}
+  }
+
+  // 形式3: start, end, step のみ（変数名なし）→ 不正
+  return null
+}
+
+function findNextExec(from){
+  let inFunc=false
+  for(let i=from;i<lines.length;i++){
+    const t=lines[i].trim()
+    if(/^○/.test(t)){inFunc=true;continue}
+    if(inFunc){
+      if(!t)continue
+      const raw=lines[i]
+      const indent=raw.match(/^(\s*)/)[1].length
+      if(indent===0){inFunc=false}
+      else{continue}
+    }
+    if(!t||isComment(t))continue
+    // 宣言+初期値行（← を含む宣言）は実行対象
+    if(isDecl(t)&&!t.includes('←'))continue
+    return i
+  }
+  return lines.length
+}
+
+// ===========================================================
+//  表示する() 引数パーサ・書式評価
+//  Python3 print / f文字列 / format() 仕様準拠（ローカル拡張）
+//
+//  対応記法:
+//    表示する(x)                  → String(x)
+//    表示する(x, y)               → "x y"（sep=" "）
+//    表示する(x, y, sep=",")      → "x,y"
+//    表示する(x, end="")          → 末尾文字を空に（デフォルト改行）
+//    表示する(f"{x}番目")         → f文字列展開
+//    表示する(f"{x:5d}")          → 幅5右揃え整数
+//    表示する(f"{x:.2f}")         → 小数2桁
+//    表示する(f"{x:>10s}")        → 幅10右揃え文字列
+//    表示する(f"{x:0>5d}")        → ゼロ埋め5桁
+// ===========================================================
+
+// トップレベルカンマで分割（括弧・文字列内は無視）
+function splitTopComma(s){
+  const parts=[];let depth=0,inStr=false,strCh='',cur=''
+  for(let i=0;i<s.length;i++){
+    const c=s[i]
+    if(inStr){cur+=c;if(c===strCh&&s[i-1]!=='\\')inStr=false}
+    else if(c==='"'||c==="'"){inStr=true;strCh=c;cur+=c}
+    else if(c==='('||c==='['||c==='{'){depth++;cur+=c}
+    else if(c===')'||c===']'||c==='}'){depth--;cur+=c}
+    else if(c===','&&depth===0){parts.push(cur.trim());cur=''}
+    else cur+=c
+  }
+  if(cur.trim()!=='')parts.push(cur.trim())
+  return parts
+}
+
+// Python書式指定子を適用: formatVal(value, spec)
+// spec例: "5d", ".2f", ">10s", "0>5d", "<-10s"
+// 構文: [[fill]align][width][.prec][type]
+//   fill+align: fill は align(<>^) が直後にある場合のみ有効（1文字）
+//   align単独: <, >, ^ のみ（fill なし）
+//   width: 幅（数字）
+//   prec:  精度（.数字）
+//   type:  d f F e E g G s %（省略可）
+function formatVal(val,spec){
+  if(!spec)return val===undefined?'未定義の値':String(val)
+  // fill+align は「任意1文字 + [<>^]」の形のみ有効
+  // パターン: (fill[<>^] | [<>^])? width? (.prec)? type?
+  const m=spec.match(/^(.[<>^]|[<>^])?(\d*)(\.(\d+))?([dfsFeEgG%]?)$/)
+  if(!m)return String(val===undefined?'未定義の値':val)
+  const[,alignPart,widthStr,,precStr,type]=m
+  let fill=' ',align=''
+  if(alignPart){
+    if(alignPart.length===2){fill=alignPart[0];align=alignPart[1]}
+    else{align=alignPart[0]}
+  }
+  // align なしのデフォルト: 数値型は右揃え、文字列型は左揃え
+  const isNumType=type&&'dfeEgG%'.includes(type)
+  const al=align||(isNumType?'>':'<')
+  const width=widthStr?parseInt(widthStr):0
+  const prec=precStr!==undefined?parseInt(precStr):-1
+  let s
+  const num=Number(val)
+  switch(type){
+    case 'd':s=String(Math.trunc(isNaN(num)?0:num));break
+    case 'f':case 'F':s=(isNaN(num)?0:num).toFixed(prec>=0?prec:6);break
+    case 'e':s=(isNaN(num)?0:num).toExponential(prec>=0?prec:6);break
+    case 'E':s=(isNaN(num)?0:num).toExponential(prec>=0?prec:6).toUpperCase();break
+    case 'g':case 'G':
+      s=prec>=0?(isNaN(num)?0:num).toPrecision(prec||1):String(isNaN(num)?0:num)
+      if(type==='G')s=s.toUpperCase();break
+    case '%':s=((isNaN(num)?0:num)*100).toFixed(prec>=0?prec:6)+'%';break
+    case 's':default:
+      s=val===undefined?'未定義の値':String(val)
+      if(prec>=0)s=s.substring(0,prec)
+  }
+  if(width>0&&s.length<width){
+    const padLen=width-s.length
+    const pad=fill.repeat(padLen)
+    if(al==='>')s=pad+s
+    else if(al==='^'){const l=Math.floor(padLen/2);s=fill.repeat(l)+s+fill.repeat(padLen-l)}
+    else s=s+pad
+  }
+  return s
+}
+
+// f文字列 f"...{expr:spec}..." を展開
+function evalFString(raw){
+  const inner=raw.replace(/^f["']/,'').replace(/["']$/,'')
+  return inner.replace(/\{([^{}]+)\}/g,(_,body)=>{
+    const colon=body.indexOf(':')
+    if(colon>=0){
+      const v=evalExpr(body.slice(0,colon).trim())
+      return formatVal(v,body.slice(colon+1))
+    }
+    const v=evalExpr(body.trim())
+    return v===undefined?'未定義の値':String(v)
+  })
+}
+
+// 表示する(argsStr) を解析して出力文字列を返す
+// 戻り値: {text:string, newline:boolean}
+function evalPrint(argsStr){
+  const parts=splitTopComma(argsStr)
+  let sep=' ',end='\n'
+  const valueParts=[]
+  for(const p of parts){
+    const kwSep=p.match(/^sep\s*=\s*(["'])(.*)\1$/)
+    const kwEnd=p.match(/^end\s*=\s*(["'])(.*)\1$/)
+    if(kwSep){sep=kwSep[2].replace(/\\n/g,'\n').replace(/\\t/g,'\t')}
+    else if(kwEnd){end=kwEnd[2].replace(/\\n/g,'\n').replace(/\\t/g,'\t')}
+    else valueParts.push(p)
+  }
+  const strs=valueParts.map(p=>{
+    const tr=p.trim()
+    if(/^f["']/.test(tr))return evalFString(tr)
+    const v=evalExpr(tr)
+    return v===undefined?'未定義の値':String(v)
+  })
+  const text=strs.join(sep)
+  const newline=(end==='\n')
+  return{text:newline?text:text+(end==='\n'?'':end),newline}
+}
+
+// ===========================================================
+//  評価器
+//  優先順位（低→高）:
+//    OR(∨/or) → AND(∧/and) → NOT(not/〜) → 比較(=≠≦≧＜＞) →
+//    加減(+/-) → mod/div → 乗除(×/÷/*/) → 単項マイナス →
+//    括弧 → リテラル/変数/配列
+// ===========================================================
+function evalExpr(expr){
+  expr=expr.trim()
+  // インラインコメントを除去してから評価
+  expr=expr.replace(/\/\*.*?\*\//g,'').replace(/\/\/.*$/,'').trim()
+  if(!expr)return 0
+
+  // 日本語比較表現を最優先で評価（加算ループより前に処理する必要あり）
+  // 例: list[i].keyが-1と等しくない / iが8より小さい / c[i]が50以上
+  // ただし and/or を含む複合条件は除外（and/orの分割後に個々の式に適用される）
+  if(!/\band\b|∧|\bor\b|∨/.test(expr)){
+    const jpCmp=expr.match(/^(.+?)が(.+?)(より小さい|より大きい|以上|以下|と等しい|でない|と等しくない)$/)
+    if(jpCmp){
+      const L=evalExpr(jpCmp[1].trim())
+      const R=evalExpr(jpCmp[2].trim())
+      const op=jpCmp[3]
+      if(op==='より小さい')return L<R
+      if(op==='より大きい')return L>R
+      if(op==='以上')return L>=R
+      if(op==='以下')return L<=R
+      if(op==='と等しい')return L===R||L==R
+      if(op==='でない'||op==='と等しくない')return L!==R
+    }
+  }
+
+  // 仕様外演算子を最優先で検出（文字列リテラル外のみ）
+  const exprNoStr=expr.replace(/"[^"]*"|'[^']*'/g,'""')
+  if(/<>/.test(exprNoStr)) throw new Error(`仕様外の演算子「<>」— IPA疑似言語では「≠」を使ってください`)
+  if(/[^!<>=]=[^>]|^=[^>]/.test(exprNoStr)&&/==/.test(exprNoStr)) throw new Error(`仕様外の演算子「==」— IPA疑似言語では「=」を使ってください`)
+  if(/!=/.test(exprNoStr)) throw new Error(`仕様外の演算子「!=」— IPA疑似言語では「≠」を使ってください`)
+  if(/&&/.test(exprNoStr)) throw new Error(`仕様外の演算子「&&」— IPA疑似言語では「∧」または「and」を使ってください`)
+  if(/\|\|/.test(exprNoStr)) throw new Error(`仕様外の演算子「||」— IPA疑似言語では「∨」または「or」を使ってください`)
+
+  // --- 1. OR（最低優先） ---
+  let r=findTopKeyword(expr,['∨','or','OR'])
+  if(r)return evalExpr(expr.slice(0,r[1]))||evalExpr(expr.slice(r[1]+r[0].length))
+
+  // --- 2. AND ---
+  r=findTopKeyword(expr,['∧','and','AND'])
+  if(r)return evalExpr(expr.slice(0,r[1]))&&evalExpr(expr.slice(r[1]+r[0].length))
+
+  // --- 3. NOT（前置） ---
+  if(/^(?:not|NOT|〜)\s/.test(expr)){
+    return !evalExpr(expr.replace(/^(?:not|NOT|〜)\s*/,''))
+  }
+
+  // --- 4. 比較演算子（右→左で最初に見つかったものを使う） ---
+  for(const op of['≠','≦','≧','＜','＞','＝','<=','>=','<','>','=']){
+    const pos=findTopOp(expr,op)
+    if(pos>=0){
+      const L=evalExpr(expr.slice(0,pos)),R=evalExpr(expr.slice(pos+op.length))
+      if(op==='='||op==='＝') return L==R
+      if(op==='≠')  return L!=R
+      if(op==='≦'||op==='<=') return L<=R
+      if(op==='≧'||op==='>=') return L>=R
+      if(op==='＜'||op==='<') return L<R
+      if(op==='＞'||op==='>') return L>R
+    }
+  }
+
+  // --- 5. 加減（右→左、ただし単項マイナスは飛ばす）---
+  // 全角＋（U+FF0B）・全角－（U+FF0D）も正式IPA演算子として処理
+  for(let i=expr.length-1;i>=1;i--){
+    if(!atDepth0(expr,i))continue
+    const c=expr[i]
+    if(c!=='+'&&c!=='-'&&c!=='＋'&&c!=='－')continue
+    const prevTrimmed=expr.slice(0,i).trimEnd()
+    if(prevTrimmed==='')continue
+    const prevChar=prevTrimmed[prevTrimmed.length-1]
+    if('(+-＋－*×÷/'.includes(prevChar))continue
+    const L=evalExpr(expr.slice(0,i)),R=evalExpr(expr.slice(i+1))
+    if(c==='+'||c==='＋')return L+R
+    return L-R
+  }
+
+  // --- 6. mod / div（右→左でキーワード境界を確認） ---
+  for(let i=expr.length-1;i>=1;i--){
+    if(!atDepth0(expr,i))continue
+    // 'mod' にマッチ: expr[i-2..i] === 'mod' で前後がスペースまたは境界
+    for(const kw of['mod','div']){
+      const start=i-kw.length+1
+      if(start<0)continue
+      if(expr.slice(start,start+kw.length)!==kw)continue
+      // 直前: スペースまたは先頭
+      const before=expr[start-1]
+      if(start>0&&before!==' ')continue
+      // 直後: スペースまたは末尾
+      const after=expr[start+kw.length]
+      if(start+kw.length<expr.length&&after!==' ')continue
+      const L=evalExpr(expr.slice(0,start)),R=evalExpr(expr.slice(start+kw.length))
+      if(kw==='mod'){
+        if(R===0)throw new Error('0 による剰余演算（mod）はできません')
+        return((L%R)+R)%R
+      } else {
+        if(R===0)throw new Error('0 による整数除算（div）はできません')
+        return Math.trunc(L/R)
+      }
+    }
+  }
+
+  // --- 7. 乗除（× ÷ のみIPA仕様） ---
+  for(let i=expr.length-1;i>=1;i--){
+    if(!atDepth0(expr,i))continue
+    const c=expr[i]
+    if(c==='*')throw new Error(`仕様外の演算子「*」が使われています — IPA疑似言語では「×」を使ってください`)
+    if(c==='/')throw new Error(`仕様外の演算子「/」が使われています — IPA疑似言語では「÷」を使ってください`)
+    if(c==='×'||c==='÷'){
+      const L=evalExpr(expr.slice(0,i)),R=evalExpr(expr.slice(i+1))
+      if(c==='÷'){if(R===0)throw new Error('0 による除算はできません');return L/R}
+      return L*R
+    }
+  }
+
+  // --- 8. 単項マイナス ---
+  if(expr.startsWith('-')||expr.startsWith('－'))return -evalExpr(expr.slice(1))
+
+  // --- 9. 括弧 ---
+  if(expr.startsWith('(')&&expr.endsWith(')')){
+    let d=0,balanced=true
+    for(let i=0;i<expr.length-1;i++){
+      if(expr[i]==='(')d++; else if(expr[i]===')')d--
+      if(d===0){balanced=false;break}
+    }
+    if(balanced)return evalExpr(expr.slice(1,-1))
+  }
+
+  // --- 10. 配列リテラル { v1, v2, ... } ---
+  // 関数引数に配列リテラルを直接渡す場合（例: buildTree({50,70,30})）に対応
+  if(expr.startsWith('{')&&expr.endsWith('}')){
+    const inner=expr.slice(1,-1)
+    const elems=splitTopComma(inner).map(e=>evalExpr(e.trim()))
+    return {__arr:elems}
+  }
+
+  // --- 11. リテラル・変数・配列 ---
+  if((expr.startsWith('"')&&expr.endsWith('"'))||(expr.startsWith("'")&&expr.endsWith("'")))
+    return expr.slice(1,-1)
+  if(expr==='真'||expr==='true') return true
+  if(expr==='偽'||expr==='false') return false
+  if(expr==='未定義の値'||expr==='undefined'||expr==='null') return undefined
+  if(/^-?\d+(\.\d+)?$/.test(expr)) return parseFloat(expr)
+  // 小数点リテラル（先頭が . の場合: .5 → 0.5）
+  if(/^\.\d+$/.test(expr)) return parseFloat('0'+expr)
+  // 配列アクセス（2次元: arr[i,j] を先に判定してから1次元: arr[i]）
+  const am2d=expr.trim().match(/^(\w+)\[(.+),(.+)\]$/)
+  if(am2d){
+    const row=Math.round(evalExpr(am2d[2].trim()))
+    const col=Math.round(evalExpr(am2d[3].trim()))
+    const k2=am2d[1]+'['+row+','+col+']'
+    return vars[k2]!==undefined?vars[k2]:0
+  }
+  // 1次元: arr[i]（カンマを含まないインデックスのみ）
+  const am=expr.trim().match(/^(\w+)\[([^,]+)\]$/)
+  if(am){const k=am[1]+'['+Math.round(evalExpr(am[2]))+']';return vars[k]!==undefined?vars[k]:0}
+  // 文字列操作 — exprNoStr（リテラル除去版）でパターンを検出し
+  // パーツ位置は exprNoStr 上のインデックスをそのまま元 expr に適用する
+  // （"..." → '""' に置換するので文字数が変わらないことを利用）
+  const _eNS=expr.replace(/"[^"]*"|'[^']*'/g,s=>'"'+' '.repeat(s.length-2)+'"')
+  // Xの I 文字目から J 文字取り出す（最優先）
+  const substrM=_eNS.match(/^(.+)の(.+)文字目から(.+)文字取り出す$/)
+  if(substrM&&substrM[1].trim()!==''){
+    // _eNS 上でのパーツ位置は expr と一致
+    const sv=String(evalExpr(expr.slice(0,substrM[1].length).trim()))
+    const restAfterNo=expr.slice(substrM[1].length+1)
+    const m2=restAfterNo.match(/^(.+)文字目から(.+)文字取り出す$/)
+    if(m2){
+      const start=Math.round(evalExpr(m2[1].trim()))
+      const len=Math.round(evalExpr(m2[2].trim()))
+      return sv.substring(start-1,start-1+len)
+    }
+  }
+  // XのI文字目
+  const strCharM=_eNS.match(/^(.+)の(.+)文字目$/)
+  if(strCharM&&strCharM[1].trim()!==''){
+    const sv=String(evalExpr(expr.slice(0,strCharM[1].length).trim()))
+    const idxStr=expr.slice(strCharM[1].length+1,expr.length-3).trim()
+    if(idxStr){
+      const ci=Math.round(evalExpr(idxStr))
+      if(ci<1||ci>sv.length)return ''
+      return sv[ci-1]
+    }
+  }
+  // Xの文字数
+  const strLenM=_eNS.match(/^(.+)の文字数$/)
+  if(strLenM&&strLenM[1].trim()!==''){
+    const sv=evalExpr(expr.slice(0,strLenM[1].length).trim())
+    return String(sv).length
+  }
+  // Xを数値に変換する
+  const toNumM=_eNS.match(/^(.+)を数値に変換する$/)
+  if(toNumM&&toNumM[1].trim()!==''){
+    const sv=evalExpr(expr.slice(0,toNumM[1].length).trim())
+    const n=Number(sv); return isNaN(n)?0:n
+  }
+  // Xを文字列に変換する
+  const toStrM=_eNS.match(/^(.+)を文字列に変換する$/)
+  if(toStrM&&toStrM[1].trim()!==''){
+    const sv=evalExpr(expr.slice(0,toStrM[1].length).trim())
+    return sv===undefined?'未定義の値':String(sv)
+  }
+
+  // 2次元配列: Xの行数・Xの列数（ユニークな行・列の個数を返す）
+  const rowM=expr.match(/^(\w+)の行数$/)
+  if(rowM){
+    const nm=rowM[1]
+    const keys=Object.keys(vars).filter(k=>k.startsWith(nm+'['))
+    const rowSet=new Set()
+    for(const k of keys){
+      const m2=k.match(/^\w+\[(\d+),(\d+)\]$/)
+      if(m2)rowSet.add(m2[1])
+    }
+    return rowSet.size
+  }
+  const colM=expr.match(/^(\w+)の列数$/)
+  if(colM){
+    const nm=colM[1]
+    const keys=Object.keys(vars).filter(k=>k.startsWith(nm+'['))
+    const colSet=new Set()
+    for(const k of keys){
+      const m2=k.match(/^\w+\[(\d+),(\d+)\]$/)
+      if(m2)colSet.add(m2[2])
+    }
+    return colSet.size
+  }
+
+  // Xの要素数（arrayBaseに応じた連続インデックスをカウント）
+  const lenM=expr.match(/^(\w+)の要素数$/)
+  if(lenM){
+    const nm=lenM[1]
+    let cnt=0
+    while(vars[nm+'['+(arrayBase+cnt)+']']!==undefined)cnt++
+    if(cnt===0){
+      // arrayBase から始まるキーがない場合: 1次元配列キーのみカウント（スカラーキーを除外）
+      cnt=Object.keys(vars).filter(k=>/^\w+\[\d+\]$/.test(k)&&k.startsWith(nm+'[')).length
+    }
+    return cnt
+  }
+  // 入力する() — evalExpr から呼ばれる場合（代入右辺: x ← 入力する("...")）
+  if(expr.startsWith('入力する(')){
+    const im=matchFuncCall(expr)
+    if(im&&im[0]==='入力する'){
+      const prompt_str=im[1].trim()===''?'':evalExpr(im[1].trim())
+      const val=window.prompt(String(prompt_str===undefined?'':prompt_str))
+      const inputVal=val===null?'':val  // キャンセルは空文字
+      addOutput(String(prompt_str===undefined?'':prompt_str)+' → '+inputVal)
+      return inputVal
+    }
+  }
+  // 関数呼び出し式: funcName(arg1, arg2, ...) — 括弧対応を確認
+  const callM=matchFuncCall(expr)
+  if(callM){
+    const [fname,argStr]=callM
+    if(functions[fname]){
+      return callFunction(fname,argStr)
+    }
+  }
+
+
+  // 構造体メンバー参照: b[i].name / a.name（日本語比較表現より後に判定）
+  const smM=expr.trim().match(/^(\w+)(?:\[([^\]]+)\])?\.([\w\u3040-\u9FFF\uF900-\uFAFF\u30A0-\u30FF]+)$/)
+  if(smM){
+    const sname=smM[1], sidxE=smM[2], field=smM[3]
+    if(sidxE!==undefined){
+      const idx=Math.round(evalExpr(sidxE.trim()))
+      const key=sname+'['+idx+'].'+field
+      return vars[key]!==undefined?vars[key]:0
+    } else {
+      const key=sname+'.'+field
+      return vars[key]!==undefined?vars[key]:0
+    }
+  }
+
+  // 変数
+  if(/^\w+$/.test(expr))return vars[expr]!==undefined?vars[expr]:0
+
+  throw new Error(`式を評価できません: 「${expr}」`)
+}
+
+// 深さ0にいるか判定（丸括弧・角括弧を考慮、文字列リテラル内は無視）
+function atDepth0(expr,i){
+  let depth=0,inStr=false,strChar=''
+  for(let j=0;j<i;j++){
+    const c=expr[j]
+    if(inStr){if(c===strChar)inStr=false;continue}
+    if(c==='"'||c==="'"){inStr=true;strChar=c;continue}
+    if(c==='('||c==='[')depth++
+    else if(c===')'||c===']')depth--
+  }
+  // 位置 i 自体が文字列リテラル内にあるか確認
+  let inStr2=false,strChar2=''
+  for(let j=0;j<=i;j++){
+    const c=expr[j]
+    if(inStr2){if(c===strChar2)inStr2=false;continue}
+    if(c==='"'||c==="'"){inStr2=true;strChar2=c;continue}
+  }
+  return depth===0&&!inStr2
+}
+
+// 右→左で演算子文字列を検索（深さ0のみ、文字列リテラル内は無視）
+function findTopOp(expr,op){
+  const strRanges=[]
+  let inStr=false,strChar='',strStart=0
+  for(let k=0;k<expr.length;k++){
+    const c=expr[k]
+    if(inStr){if(c===strChar){strRanges.push([strStart,k]);inStr=false}}
+    else if(c==='"'||c==="'"){inStr=true;strChar=c;strStart=k}
+  }
+  const inStrRange=k=>strRanges.some(([a,b])=>k>=a&&k<=b)
+  let depth=0
+  for(let i=expr.length-1;i>=0;i--){
+    if(inStrRange(i))continue
+    if(expr[i]===')'||expr[i]===']')depth++
+    else if(expr[i]==='('||expr[i]==='[')depth--
+    if(depth===0&&expr.slice(i,i+op.length)===op){
+      if((op==='<'||op==='>')&&expr[i+1]==='=')continue
+      return i
+    }
+  }
+  return -1
+}
+
+// キーワード演算子（or/and/∨/∧）を右→左で検索。単語境界を確認（文字列リテラル内は無視）
+function findTopKeyword(expr,ops){
+  const strRanges=[]
+  let inStr=false,strChar='',strStart=0
+  for(let i=0;i<expr.length;i++){
+    const c=expr[i]
+    if(inStr){if(c===strChar){strRanges.push([strStart,i]);inStr=false}}
+    else if(c==='"'||c==="'"){inStr=true;strChar=c;strStart=i}
+  }
+  const inStrRange=i=>strRanges.some(([a,b])=>i>=a&&i<=b)
+  let depth=0
+  for(let i=expr.length-1;i>=0;i--){
+    if(inStrRange(i))continue
+    if(expr[i]===')'||expr[i]===']')depth++
+    else if(expr[i]==='('||expr[i]==='[')depth--
+    if(depth!==0)continue
+    for(const op of ops){
+      if(expr.slice(i,i+op.length)!==op)continue
+      if(op.length>1&&/\w/.test(op)){
+        const before=expr[i-1]||''
+        const after=expr[i+op.length]||''
+        if(/\w/.test(before)||/\w/.test(after))continue
+      }
+      return [op,i]
+    }
+  }
+  return null
+}
+
+// ===========================================================
+//  ステップ実行
+// ===========================================================
+function executeStep(){
+  // 空行・コメント・宣言をスキップ（宣言は初期化も行う）
+  while(pc<lines.length){
+    const t=lines[pc].trim()
+    if(!t){pc++;continue}
+    // ブロックコメント継続中の行をスキップ
+    if(t.startsWith('*')||t.startsWith('*/')){pc++;continue}
+    // /* で始まるが */ で終わらない複数行コメント開始行
+    if(t.startsWith('/*')&&!t.includes('*/')){pc++;continue}
+    // /* で始まり */ で終わる1行コメント、または // コメント
+    if(isComment(t)){pc++;continue}
+    if(isDecl(t)){
+      // 大域変数の宣言: 「大域:」「大域変数:」形式
+      if(/^大域変数/.test(t)||/^大域[：:]/.test(t)){
+        const innerDecl=t.replace(/^大域(?:変数)?\s*[：:]\s*/,'').trim()
+        const gm=innerDecl.match(/(?:の配列\s*)?[：:]\s*([^（({←\s,]+)/)
+        if(gm){
+          const vnames=innerDecl
+            .replace(/^[整実文論].*?[：:]/,'')
+            .replace(/^文字列型\s*(?:の配列\s*)?[：:]/,'')
+            .replace(/^構造型\s*(?:の配列\s*)?[：:]/,'')
+            .replace(/[（({].*[）)}]/,'')
+            .split(',')
+          vnames.forEach(v=>{
+            const vt=v.trim().replace(/\s*\/\*.*$|\s*\/\/.*$/,'').replace(/\s*←.*$/,'').trim()
+            if(/^\w+$/.test(vt)) globalVars.add(vt)
+          })
+        }
+        if(/^構造型/.test(innerDecl)){
+          const isArrStruct=/^構造型の配列/.test(innerDecl)
+          const memberM=innerDecl.match(/[（({](.+)[）)}]/)
+          const members=memberM?memberM[1].split(',').map(s=>{
+            const m=s.trim().match(/^(.+?)[：:](\w+)$/)
+            return m?{type:m[1].trim(),name:m[2].trim()}:null
+          }).filter(Boolean):[]
+          const varPart=innerDecl.replace(/^構造型(?:の配列)?\s*[：:]/,'').replace(/[（({].+[）)}]/,'').trim()
+          varPart.split(',').forEach(v=>{
+            v=v.trim(); if(!v)return
+            declaredVars.add(v); varTypes[v]='構造型'
+            varTypes[v+'.__members']=members
+            if(!isArrStruct){
+              members.forEach(m=>{
+                vars[v+'.'+m.name]=/文字/.test(m.type)?'':0
+              })
+            }
+          })
+        } else {
+          const typeMatch=innerDecl.match(/^(文字列型|[整実文論][数字]?型)(?:の配列)?\s*[：:]/)
+          const declType=typeMatch?typeMatch[1]:'整数型'
+          const isArrDecl=/の配列/.test(innerDecl)
+          // インラインコメントを除去してから変数名・初期値を解析
+          const innerDeclNoComment=innerDecl.replace(/\s*\/\*.*?\*\/|\s*\/\/.*$/g,'').trim()
+          let body=innerDeclNoComment.replace(/^[整実文論数字型の配列\s]+[：:]/,'').trim()
+          const initM=body.match(/^(\w+)\s*←\s*(.+)$/)
+          if(initM){
+            const vname=initM[1].trim(), initRaw=initM[2].trim()
+            varTypes[vname]=declType; declaredVars.add(vname)
+            if(/^\{.+\}$/.test(initRaw)){
+              // 配列初期化 {v1, v2, ...}
+              const elems=initRaw.slice(1,-1).split(',').map(s=>evalExpr(s.trim()))
+              Object.keys(vars).filter(k=>k.startsWith(vname+'[')).forEach(k=>delete vars[k])
+              const isInt=declType==='整数型'
+              elems.forEach((v,i)=>{ vars[vname+'['+(i+arrayBase)+']']=isInt&&typeof v==='number'?Math.trunc(v):v })
+            } else {
+              let val=evalExpr(initRaw)
+              if(declType==='整数型'&&typeof val==='number')val=Math.trunc(val)
+              vars[vname]=val
+            }
+          } else {
+            body.split(',').forEach(d=>{
+              const v=d.trim()
+              if(v&&/^\w+$/.test(v)){
+                declaredVars.add(v); varTypes[v]=declType
+                if(!isArrDecl) vars[v]=0
+              }
+            })
+          }
+        }
+        pc++;return
+      }
+      // 構造型の宣言: 構造型: a（型:f1, 型:f2） / 構造型の配列: b（型:f1, 型:f2）
+      if(/^構造型/.test(t)){
+        const isArrStruct=/^構造型の配列/.test(t)
+        // フィールド定義を抽出: （...）の中身
+        // フィールド定義: （型:名前,...）または {型:名前,...} の両形式に対応
+        const memberM=t.match(/[（({](.+)[）)}]/)
+        const members=memberM?memberM[1].split(',').map(s=>{
+          const m=s.trim().match(/^(.+?)[：:](\w+)$/)
+          return m?{type:m[1].trim(),name:m[2].trim()}:null
+        }).filter(Boolean):[]
+        // 変数名を抽出（フィールド定義の前）
+        const varPart=t.replace(/^構造型(?:の配列)?\s*:/,'').replace(/[（(].+[）)]/,'').trim()
+        varPart.split(',').forEach(v=>{
+          v=v.trim()
+          if(!v)return
+          declaredVars.add(v)
+          varTypes[v]='構造型'
+          varTypes[v+'.__members']=members  // メンバー定義を保存
+          if(!isArrStruct){
+            // スカラー構造体: 各フィールドをデフォルト初期化
+            members.forEach(m=>{
+              const key=v+'.'+m.name
+              vars[key]=/文字/.test(m.type)?'':0
+            })
+          }
+        })
+        pc++;return
+      }
+      // 型を抽出（整数型/実数型/文字型/論理型）
+      const typeMatch=t.match(/^(文字列型|[整実文論][数字]?型)(?:の配列)?\s*:/)
+      const declType=typeMatch?typeMatch[1]:'整数型'
+      let body=t.replace(/^[整実文論数字型の配列\s]+:/,'').trim()
+      // 宣言+初期値: 「varName ← initVal」形式（変数が1つの場合）
+      const initM=body.match(/^(\w+)\s*←\s*(.+)$/)
+      if(initM){
+        const vname=initM[1].trim(), initRaw=initM[2].trim()
+        varTypes[vname]=declType; declaredVars.add(vname)
+        if(/^\{.+\}$/.test(initRaw)){
+          // 配列初期化（arrayBaseに従って開始インデックスを決定）
+          const elems=initRaw.slice(1,-1).split(',').map(s=>evalExpr(s.trim()))
+          Object.keys(vars).filter(k=>k.startsWith(vname+'[')).forEach(k=>delete vars[k])
+          const isInt=declType==='整数型'
+          elems.forEach((v,i)=>{ vars[vname+'['+(i+arrayBase)+']']=isInt&&typeof v==='number'?Math.trunc(v):v })
+        } else {
+          let val=evalExpr(initRaw)
+          if(declType==='整数型'&&typeof val==='number')val=Math.trunc(val)
+          vars[vname]=val
+        }
+      } else {
+        // カンマ区切りの複数変数宣言（初期値なし）
+        const isArrDecl2=/の配列/.test(t)
+        body.split(',').forEach(d=>{
+          const v=d.trim()
+          if(v&&/^\w+$/.test(v)){
+            declaredVars.add(v); varTypes[v]=declType
+            if(!isArrDecl2) vars[v]=0  // 配列型はスカラー初期値を設定しない
+          }
+        })
+      }
+      pc++;return  // 宣言もステップ表示対象にする（continueではなくreturn）
+    }
+    break
+  }
+  if(pc>=lines.length){
+    // コード末尾 — callStackが残っていれば関数から自動return
+    if(callStack.length>0){
+      const frame=callStack.pop()
+      const globalSnapshot={}
+      globalVars.forEach(gv=>{
+        Object.keys(vars).forEach(k=>{
+          if(k===gv||k.startsWith(gv+'[')||k.startsWith(gv+'.'))globalSnapshot[k]=vars[k]
+        })
+      })
+      Object.keys(vars).forEach(k=>delete vars[k])
+      Object.assign(vars,frame.savedVars)
+      Object.assign(vars,globalSnapshot)
+      Object.keys(varTypes).forEach(k=>delete varTypes[k])
+      Object.assign(varTypes,frame.savedTypes)
+      loopStack=frame.savedLoopStack||[]
+      ifStack=frame.savedIfStack||[]
+      pc=frame.returnPc
+      return
+    }
+    finish();return
+  }
+
+  const t=lines[pc].trim().replace(/\/\*.*?\*\//g,'').replace(/\/\/.*$/,'').trim()
+
+  // return（代入チェックより前に処理: return ← val 形式が代入に誤マッチするため）
+  if(/^return\b/.test(t)){
+    const retM=t.match(/^return\s*(?:←\s*)?(.+)$/)
+    let retVal=undefined
+    if(retM){
+      const retName=retM[1].trim()
+      const arrKeys=Object.keys(vars).filter(k=>k.startsWith(retName+'[')).sort((a,b)=>{
+        const ia=parseInt(a.match(/\[(\d+)\]/)[1])
+        const ib=parseInt(b.match(/\[(\d+)\]/)[1])
+        return ia-ib
+      })
+      if(arrKeys.length>0){
+        retVal={__arr:arrKeys.map(k=>vars[k])}
+      } else {
+        retVal=evalExpr(retName)
+      }
+    }
+    loopStack=[];ifStack=[]  // 関数内スタックをクリア
+    if(callStack.length>0){
+      const frame=callStack.pop()
+      // 関数の戻り値型が整数型なら小数を切り捨て（÷ 演算子は実数除算のため）
+      if(frame.retType==='整数型'&&typeof retVal==='number')retVal=Math.trunc(retVal)
+      // 大域変数の現在値を保存してからsavedVarsで復元
+      const globalSnapshot={}
+      globalVars.forEach(gv=>{
+        Object.keys(vars).forEach(k=>{
+          if(k===gv||k.startsWith(gv+'[')||k.startsWith(gv+'.'))
+            globalSnapshot[k]=vars[k]
+        })
+      })
+      Object.keys(vars).forEach(k=>delete vars[k])
+      Object.assign(vars,frame.savedVars)
+      // 大域変数の値を復元（savedVarsより優先）
+      Object.assign(vars,globalSnapshot)
+      Object.keys(varTypes).forEach(k=>delete varTypes[k])
+      Object.assign(varTypes,frame.savedTypes)
+      loopStack=frame.savedLoopStack||[]  // 呼び出し元のスタックを復元
+      ifStack=frame.savedIfStack||[]
+      if(frame.lhs){
+        if(retVal&&typeof retVal==='object'&&retVal.__arr){
+          Object.keys(vars).filter(k=>k.startsWith(frame.lhs+'[')).forEach(k=>delete vars[k])
+          retVal.__arr.forEach((v,i)=>{ vars[frame.lhs+'['+(i+arrayBase)+']']=v })
+        } else {
+          if(varTypes[frame.lhs]==='整数型'&&typeof retVal==='number')retVal=Math.trunc(retVal)
+          vars[frame.lhs]=retVal
+        }
+      }
+      pc=frame.returnPc
+    } else {
+      pendingReturn=retVal
+      finish()
+    }
+    return
+  }
+
+  // 代入
+  let asgn=t.match(/^(.+?)\s*←\s*(.+)$/)
+  if(asgn){
+    let lhs=asgn[1].trim(),rhsRaw=asgn[2].trim()
+    // 構造体メンバー代入: b[i].name ← val / a.name ← val
+    const smAsgn=lhs.match(/^(\w+)(?:\[(.+)\])?\.([\w\u3040-\u9FFF\uF900-\uFAFF\u30A0-\u30FF]+)$/)
+    if(smAsgn){
+      const sname=smAsgn[1], sidxE=smAsgn[2], field=smAsgn[3]
+      let rhs=rhsRaw==='未定義の値'?undefined:evalExpr(rhsRaw)
+      if(sidxE!==undefined){
+        const idx=Math.round(evalExpr(sidxE.trim()))
+        // 構造型配列の要素を初期化（初回アクセス時）
+        const memberDef=varTypes[sname+'.__members']||[]
+        if(memberDef.length>0){
+          memberDef.forEach(m=>{
+            const k=sname+'['+idx+'].'+m.name
+            if(vars[k]===undefined) vars[k]=/文字/.test(m.type)?'':0
+          })
+        }
+        const key=sname+'['+idx+'].'+field
+        if(rhs===undefined){delete vars[key]}else{vars[key]=rhs}
+      } else {
+        const key=sname+'.'+field
+        if(rhs===undefined){delete vars[key]}else{vars[key]=rhs}
+      }
+      pc++;return
+    }
+    // 2次元配列要素代入: arr[i,j] ← val
+    let am2=lhs.match(/^(\w+)\[(.+),(.+)\]$/)
+    if(am2){
+      const name=am2[1]
+      const row=Math.round(evalExpr(am2[2].trim()))
+      const col=Math.round(evalExpr(am2[3].trim()))
+      let rhs=rhsRaw==='未定義の値'?undefined:evalExpr(rhsRaw)
+      const key=name+'['+row+','+col+']'
+      if(rhs===undefined){delete vars[key]}
+      else{
+        if(varTypes[name]==='整数型'&&typeof rhs==='number')rhs=Math.trunc(rhs)
+        vars[key]=rhs
+      }
+      pc++;return
+    }
+    let am=lhs.match(/^(\w+)\[(.+)\]$/)
+    if(am){
+      // 1次元配列要素への代入
+      let name=am[1],aidx=Math.round(evalExpr(am[2]))
+      let rhs=evalExpr(rhsRaw)
+      const key=name+'['+aidx+']'
+      if(rhs===undefined){
+        delete vars[key]  // 未定義の値 → 要素を削除
+      } else {
+        if(varTypes[name]==='整数型'&&typeof rhs==='number')rhs=Math.trunc(rhs)
+        vars[key]=rhs
+      }
+      pc++;return
+    }
+    if(/^\{.+\}$/.test(rhsRaw)){
+      // 2次元配列初期化: {{1,2,3},{4,5,6}} の形式
+      if(/^\{\s*\{/.test(rhsRaw)){
+        Object.keys(vars).filter(k=>k.startsWith(lhs+'[')).forEach(k=>delete vars[k])
+        varTypes[lhs]=varTypes[lhs]||'整数型'
+        const inner=rhsRaw.slice(1,-1).trim()
+        const rowStrs=[]
+        let depth2=0,cur2=''
+        for(const ch of inner){
+          if(ch==='{'){depth2++;if(depth2===1){cur2='';continue}}
+          else if(ch==='}'){depth2--;if(depth2===0){rowStrs.push(cur2);cur2='';continue}}
+          if(depth2>0)cur2+=ch
+        }
+        rowStrs.forEach((rowStr,ri)=>{
+          rowStr.split(',').forEach((cell,ci)=>{
+            vars[lhs+'['+(ri+arrayBase)+','+(ci+arrayBase)+']']=evalExpr(cell.trim())
+          })
+        })
+        pc++;return
+      }
+      // 1次元配列初期化 {v1,v2,...}（arrayBaseに従って開始インデックスを決定）
+      const elems=rhsRaw.slice(1,-1).split(',').map(s=>evalExpr(s.trim()))
+      Object.keys(vars).filter(k=>k.startsWith(lhs+'[')).forEach(k=>delete vars[k])
+      const isIntArr=varTypes[lhs]==='整数型'
+      elems.forEach((v,i)=>{ vars[lhs+'['+(i+arrayBase)+']']=isIntArr&&typeof v==='number'?Math.trunc(v):v })
+      varTypes[lhs]=varTypes[lhs]||'整数型'
+      pc++;return
+    }
+    // 右辺が関数呼び出し？ → ステップ実行のためにフレームを積む
+    const callMatch=matchFuncCall(rhsRaw)
+    if(callMatch&&functions[callMatch[0]]){
+      const [fname,argStr]=callMatch
+      pushCallFrame(fname,argStr,lhs,pc+1)  // returnPc = 次の行
+      return  // pc は pushCallFrame が設定済み
+    }
+    // 通常の代入
+    let rhs=evalExpr(rhsRaw)
+    if(varTypes[lhs]==='整数型'&&typeof rhs==='number')rhs=Math.trunc(rhs)
+    vars[lhs]=rhs
+    pc++;return
+  }
+
+  // 表示する（書式拡張: f文字列・sep/end・桁揃え対応）
+  let pm=t.match(/^表示する\((.+)\)$/)
+  if(pm){const r=evalPrint(pm[1]);addOutput(r.text,false,false,!r.newline);pc++;return}
+
+  // 入力する("プロンプト") → ダイアログで入力を受け付け、代入先変数に返す
+  // 文: 変数 ← 入力する("プロンプト") の形式で使う
+  // 単独文としても許可（値は捨てられる）
+  const inputM=t.match(/^入力する\((.*)\)$/)
+  if(inputM){
+    const prompt_str=evalExpr(inputM[1].trim())
+    const val=window.prompt(String(prompt_str===undefined?'':prompt_str))
+    // キャンセル時は null → 空文字として扱う
+    addOutput(String(prompt_str===undefined?'':prompt_str) + (val===null?'（キャンセル）':' → '+val))
+    pc++;return
+  }
+
+  // do（後判定ループの開始）
+  if(t==='do'){
+    loopStack.push({type:'do',pc})
+    pc++;return
+  }
+
+  // while（後判定ループの終端 or 前判定ループの開始）
+  if(/^while\s*\(/.test(t)){
+    const cm=t.match(/^while\s*\((.+)\)$/)
+    // loopStack の直近フレームが 'do' なら後判定ループの終端
+    const topFrame=loopStack[loopStack.length-1]
+    if(topFrame&&topFrame.type==='do'&&isDoEnd(lines,pc)){
+      const cond=cm?evalExpr(cm[1]):false
+      if(cond){pc=topFrame.pc+1}  // do の次行（本体先頭）に戻る
+      else{loopStack.pop();pc++}
+      return
+    }
+    // 前判定ループの開始
+    let cond=cm?evalExpr(cm[1]):true
+    if(cond){loopStack.push({type:'while',pc,cond:cm?cm[1]:''});pc++}
+    else{
+      let d=1,j=pc+1
+      while(j<lines.length&&d>0){
+        let lt=lines[j].trim()
+        if(/^while\s*\(/.test(lt)&&!isDoEnd(lines,j))d++
+        if(lt==='endwhile')d--
+        j++
+      }
+      pc=j
+    }
+    return
+  }
+  if(t==='endwhile'){
+    let f=loopStack[loopStack.length-1]
+    if(f&&f.type==='while'){
+      if(evalExpr(f.cond)){pc=f.pc+1}else{loopStack.pop();pc++}  // 条件成立時は本体先頭へ（while行に戻ると同じフレームが二重にpushされるため）
+    } else {
+      throw new Error(`行 ${pc+1}: 対応する while がない endwhile です（実行時）`)
+    }
+    return
+  }
+
+  // for
+  if(/^for\s*\(/.test(t)){
+    const ctrl=parseForCtrl(t)
+    if(!ctrl)throw new Error(`行 ${pc+1}: for文の制御記述を解析できません: 「${t}」`)
+    const topFrame=loopStack[loopStack.length-1]
+    if(topFrame&&topFrame.type==='for'&&topFrame.pc===pc){
+      // endfor から戻ってきた場合: 条件だけ再チェック（変数更新は endfor 側で済み）
+      const end=evalExpr(topFrame.end),step=evalExpr(topFrame.step)
+      const cond=step>=0?vars[topFrame.varName]<=end:vars[topFrame.varName]>=end
+      if(cond){pc++;return}
+      loopStack.pop()
+      let d=1,j=pc+1
+      while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^for\s*\(/.test(lt))d++;if(lt==='endfor')d--;j++}
+      pc=j;return
+    }
+    // 初回: 変数を初期化してフレームを積む
+    vars[ctrl.varName]=Math.trunc(evalExpr(String(ctrl.start)))
+    varTypes[ctrl.varName]=varTypes[ctrl.varName]||'整数型'
+    const end=evalExpr(String(ctrl.end)),step=evalExpr(String(ctrl.step))
+    const cond=step>=0?vars[ctrl.varName]<=end:vars[ctrl.varName]>=end
+    if(cond){
+      loopStack.push({type:'for',pc,varName:ctrl.varName,end:String(ctrl.end),step:String(ctrl.step)})
+      pc++
+    } else {
+      let d=1,j=pc+1
+      while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^for\s*\(/.test(lt))d++;if(lt==='endfor')d--;j++}
+      pc=j
+    }
+    return
+  }
+  if(t==='endfor'){
+    const f=loopStack[loopStack.length-1]
+    if(f&&f.type==='for'){
+      const step=evalExpr(f.step)
+      vars[f.varName]=Math.trunc(vars[f.varName]+step)
+      pc=f.pc  // for 行に戻して条件再チェック
+    } else {
+      throw new Error(`行 ${pc+1}: 対応する for がない endfor です（実行時）`)
+    }
+    return
+  }
+
+  // if
+  if(/^if\s*\(/.test(t)){
+    let cm=t.match(/^if\s*\((.+)\)$/)
+    let cond=cm?evalExpr(cm[1]):true
+    ifStack.push({pc,taken:cond})
+    if(cond){pc++;return}
+    skipToElseOrEndif();return
+  }
+  if(/^elseif\s*\(/.test(t)){
+    let f=ifStack[ifStack.length-1]
+    if(f&&f.taken){skipToEndif();ifStack.pop();return}
+    let cm=t.match(/^elseif\s*\((.+)\)$/)
+    let cond=cm?evalExpr(cm[1]):true
+    if(cond){f.taken=true;pc++;return}
+    skipToElseOrEndif();return
+  }
+  if(t==='else'){
+    let f=ifStack[ifStack.length-1]
+    if(f&&f.taken){skipToEndif();ifStack.pop()}else{if(f)f.taken=true;pc++}
+    return
+  }
+  if(t==='endif'){ifStack.pop();pc++;return}
+
+  // break: 最内ループ（while/for）を抜ける
+  if(t==='break'){
+    // loopStack の最上位フレームに対応するループ末尾（endwhile/endfor）の次へ飛ぶ
+    const f=loopStack.pop()
+    if(!f)throw new Error(`行 ${pc+1}: break がループの外で使われています`)
+    // f.pc から対応する endwhile/endfor を探す
+    if(f.type==='do'){pc=doLoopMap(lines).pair.get(f.pc)+1;return}  // do ループは終端 while(条件) の次へ
+    const endKw=f.type==='for'?'endfor':'endwhile'
+    let d=1,j=f.pc+1
+    while(j<lines.length&&d>0){
+      const lt=lines[j].trim()
+      const startKw=f.type==='for'?/^for\s*\(/:  /^while\s*\(/
+      if(startKw.test(lt)&&!(f.type!=='for'&&isDoEnd(lines,j)))d++
+      if(lt===endKw)d--
+      j++
+    }
+    pc=j  // endwhile/endfor の次の行へ
+    return
+  }
+
+  // ○ 関数定義: callStackが残っていれば関数から自動return、なければ本体をスキップ
+  if(/^○/.test(t)){
+    if(callStack.length>0){
+      // 関数末尾（return なし）に到達 → 自動的に return undefined として処理
+      const frame=callStack.pop()
+      const globalSnapshot={}
+      globalVars.forEach(gv=>{
+        Object.keys(vars).forEach(k=>{
+          if(k===gv||k.startsWith(gv+'[')||k.startsWith(gv+'.'))globalSnapshot[k]=vars[k]
+        })
+      })
+      Object.keys(vars).forEach(k=>delete vars[k])
+      Object.assign(vars,frame.savedVars)
+      Object.assign(vars,globalSnapshot)
+      Object.keys(varTypes).forEach(k=>delete varTypes[k])
+      Object.assign(varTypes,frame.savedTypes)
+      loopStack=frame.savedLoopStack||[]
+      ifStack=frame.savedIfStack||[]
+      pc=frame.returnPc
+      return
+    }
+    // トップレベル実行中: 関数定義本体をスキップ
+    let j=pc+1
+    while(j<lines.length){
+      const lt=lines[j].trim()
+      if(/^○/.test(lt))break
+      j++
+    }
+    pc=j;return
+  }
+
+
+
+  // Xの末尾に V を追加する
+  const appendM=t.match(/^(\w+)の末尾に\s*(.+?)\s*を追加する$/)
+  if(appendM){
+    const name=appendM[1],val=evalExpr(appendM[2])
+    // 現在の要素数を取得してarrayBaseに応じた次のインデックスに追加
+    let cnt=0
+    while(vars[name+'['+(arrayBase+cnt)+']']!==undefined)cnt++
+    vars[name+'['+(arrayBase+cnt)+']']=val
+    pc++;return
+  }
+
+  // Xから N番目の要素を削除する（必要に応じて）
+  const delM=t.match(/^(\w+)から\s*(.+?)\s*を削除する$/)
+  if(delM){
+    pc++;return  // 簡易実装: スキップ
+  }
+
+  // 手続き呼び出し（戻り値なし単独文）: funcName(args)
+  const stmtCall=matchFuncCall(t)
+  if(stmtCall){
+    const [fname,argStr]=stmtCall
+    if(functions[fname]){
+      pushCallFrame(fname,argStr,null,pc+1)
+      return
+    }
+  }
+
+  // ここに来る文は静的チェックで弾かれているはずだが念のため
+  throw new Error(`行 ${pc+1}: 実行時に認識できない文です: 「${t}」`)
+}
+
+function skipToElseOrEndif(){
+  let d=1,j=pc+1
+  while(j<lines.length&&d>0){
+    let lt=lines[j].trim()
+    if(/^if\s*\(/.test(lt))d++
+    if(lt==='endif')d--
+    if(d===1&&(/^elseif\s*\(/.test(lt)||lt==='else'))break
+    j++
+  }
+  pc=j
+}
+function skipToEndif(){
+  let d=1,j=pc+1
+  while(j<lines.length&&d>0){let lt=lines[j].trim();if(/^if\s*\(/.test(lt))d++;if(lt==='endif')d--;j++}
+  pc=j
+}
+
+// ===========================================================
+//  関数定義スキャン・呼び出し
+// ===========================================================
+
+function scanFunctions(){
+  functions={}
+  // 日本語を含む関数名にマッチする文字クラス
+  const FNAME=/[\w\u3040-\u9FFF\uF900-\uFAFF\u30A0-\u30FF]+/
+  for(let i=0;i<lines.length;i++){
+    const t=lines[i].trim()
+    let fname,paramStr,retType
+    // 形式1: ○戻り型: 関数名(引数リスト)  ← コロンは半角・全角両対応
+    const m1=t.match(/^○(.+?)[：:]\s*([\w\u3040-\u9FFF\uF900-\uFAFF\u30A0-\u30FF]+)\((.*)\)$/)
+    // 形式2: ○関数名(引数リスト)  ← 戻り型なし
+    const m2=!m1&&t.match(/^○([\w\u3040-\u9FFF\uF900-\uFAFF\u30A0-\u30FF]+)\((.*)\)$/)
+    if(m1){
+      retType=m1[1].trim(); fname=m1[2].trim(); paramStr=m1[3].trim()
+    } else if(m2){
+      retType='void'; fname=m2[1].trim(); paramStr=m2[2].trim()
+    } else { continue }
+    const params=[]
+    if(paramStr){
+      splitArgs(paramStr).forEach(p=>{
+        // 引数の型と変数名: 「型名: 変数名」または「型名：変数名」（全角コロン対応）
+        const pm=p.trim().match(/^(.+?)[：:]\s*([\w\u3040-\u9FFF\uF900-\uFAFF\u30A0-\u30FF]+)$/)
+        if(pm)params.push({type:pm[1].trim(),name:pm[2].trim()})
+      })
+    }
+    functions[fname]={startLine:i,params,retType}
+  }
+}
+
+// pushCallFrame: 関数をスタックに積み pc を関数先頭へ移動
+// lhs: 戻り値を代入する左辺文字列（"score" や "arr[1]" など）、なければ null
+function pushCallFrame(fname, argStr, lhs, returnPc){
+  const def=functions[fname]
+  if(!def)throw new Error(`未定義の関数です: 「${fname}」`)
+  const argVals=splitArgs(argStr).map(a=>evalExpr(a.trim()))
+  // 大域変数はsavedVarsに含めない（関数内外で共有するため）
+  const savedVars={}
+  Object.keys(vars).forEach(k=>{
+    // 大域変数のキー（変数名またはarr[i]等）を除外
+    const baseName=k.match(/^(\w+)/)?.[1]
+    if(!globalVars.has(baseName)) savedVars[k]=vars[k]
+  })
+  const savedTypes=Object.assign({},varTypes)
+  // 新スコープ: 大域変数の値を退避してからクリア
+  const globalSnapshot={}
+  const globalTypeSnapshot={}
+  Object.keys(vars).forEach(k=>{
+    const base=k.match(/^(\w+)/)?.[1]
+    if(globalVars.has(base)){
+      globalSnapshot[k]=vars[k]
+    }
+  })
+  Object.keys(varTypes).forEach(k=>{
+    const base=k.match(/^(\w+)/)?.[1]
+    if(globalVars.has(base)) globalTypeSnapshot[k]=varTypes[k]
+  })
+  Object.keys(vars).forEach(k=>delete vars[k])
+  Object.keys(varTypes).forEach(k=>delete varTypes[k])
+  // 大域変数を新スコープに復元（関数内から参照可能にする）
+  Object.assign(vars, globalSnapshot)
+  Object.assign(varTypes, globalTypeSnapshot)
+  // 仮引数をセット
+  def.params.forEach((p,idx)=>{
+    varTypes[p.name]=p.type.replace('の配列','').trim()
+    if(p.type.includes('配列')){
+      const av=argVals[idx]
+      if(av&&typeof av==='object'&&av.__arr){
+        // 配列リテラル { v1, v2, ... } が直接渡された場合
+        av.__arr.forEach((v,i)=>{ vars[`${p.name}[${i+arrayBase}]`]=v })
+      } else {
+        const argName=splitArgs(argStr)[idx].trim()
+        Object.keys(savedVars).filter(k=>k.startsWith(argName+'[')).forEach(k=>{
+          vars[p.name+k.slice(argName.length)]=savedVars[k]
+        })
+      }
+    } else {
+      vars[p.name]=argVals[idx]
+    }
+  })
+  callStack.push({returnPc, lhs, savedVars, savedTypes, retType:def.retType, fname,
+    savedLoopStack:[...loopStack], savedIfStack:[...ifStack]})
+  loopStack=[]; ifStack=[]  // 関数内スコープ用にリセット
+  pc=def.startLine+1  // ○行の次（最初の本体行）へ
+}
+
+// callFunction: 「続行」や内部一括実行用（ステップ実行では使わない）
+// callFunction: evalExpr から呼ばれる同期実行版（再帰対応）
+// pc を変えずに関数本体を独自ループで実行して戻り値を返す
+function callFunction(fname, argStr){
+  const def=functions[fname]
+  if(!def)throw new Error(`未定義の関数です: 「${fname}」`)
+  const argVals=splitArgs(argStr).map(a=>evalExpr(a.trim()))
+  // 現在のインタープリタ状態を完全退避
+  const save={
+    vars:Object.assign({},vars),
+    varTypes:Object.assign({},varTypes),
+    pc, loopStack:[...loopStack], ifStack:[...ifStack],
+    declaredVars:new Set(declaredVars),
+    pendingReturn, finished, running
+  }
+  // 関数スコープをセット
+  Object.keys(vars).forEach(k=>delete vars[k])
+  Object.keys(varTypes).forEach(k=>delete varTypes[k])
+  loopStack=[]; ifStack=[]; declaredVars=new Set()
+  pendingReturn=undefined; finished=false; running=true
+  def.params.forEach((p,idx)=>{
+    varTypes[p.name]=p.type.replace('の配列','').trim()
+    if(p.type.includes('配列')){
+      const av=argVals[idx]
+      if(av&&typeof av==='object'&&av.__arr){
+        // 配列リテラル { v1, v2, ... } が直接渡された場合
+        av.__arr.forEach((v,i)=>{ vars[`${p.name}[${i+arrayBase}]`]=v })
+      } else {
+        const argName=splitArgs(argStr)[idx].trim()
+        Object.keys(save.vars).filter(k=>k.startsWith(argName+'[')).forEach(k=>{
+          vars[p.name+k.slice(argName.length)]=save.vars[k]
+        })
+      }
+    } else {
+      vars[p.name]=argVals[idx]
+    }
+  })
+  // 関数本体を実行
+  pc=def.startLine+1
+  let guard=0
+  while(!finished&&pendingReturn===undefined&&pc<lines.length&&guard++<200000){
+    const lt=lines[pc].trim()
+    if(/^○/.test(lt))break  // 別関数定義に入ったら終了
+    executeSyncStep()       // evalExpr再入に対応した同期ステップ
+  }
+  // 戻り値を収集
+  let retVal=pendingReturn
+  if(retVal===undefined){
+    // return なしで終了した場合
+    retVal=0
+  }
+  // 関数の戻り値型が整数型なら小数を切り捨て（÷ 演算子は実数除算のため）
+  if(def.retType==='整数型'&&typeof retVal==='number')retVal=Math.trunc(retVal)
+  // 状態を復元
+  Object.keys(vars).forEach(k=>delete vars[k])
+  Object.assign(vars,save.vars)
+  Object.keys(varTypes).forEach(k=>delete varTypes[k])
+  Object.assign(varTypes,save.varTypes)
+  pc=save.pc; loopStack=save.loopStack; ifStack=save.ifStack
+  declaredVars=save.declaredVars; pendingReturn=save.pendingReturn
+  finished=save.finished; running=save.running
+  return retVal
+}
+
+// executeSyncStep: callFunction 内専用（return で pendingReturn をセットして終了）
+function executeSyncStep(){
+  // 宣言・空行・コメントをスキップ
+  while(pc<lines.length){
+    const t=lines[pc].trim()
+    if(!t){pc++;continue}
+    if(t.startsWith('*')||t.startsWith('*/')){pc++;continue}
+    if(t.startsWith('/*')&&!t.includes('*/')){pc++;continue}
+    if(isComment(t)){pc++;continue}
+    if(isDecl(t)){
+      // 大域変数の宣言: 「大域変数: 型宣言」形式
+      // 例: 大域変数: 構造型の配列: list（整数型:key, 整数型:next）
+      //     大域変数: 整数型: top
+      if(/^大域変数/.test(t)||/^大域[：:]/.test(t)){
+        // 「大域変数:」「大域:」を取り除いて内側の型宣言を直接処理
+        const innerDecl=t.replace(/^大域(?:変数)?\s*[：:]\s*/,'').trim()
+        // 変数名を globalVars に登録してから通常の型宣言として処理
+        // ① 変数名抽出
+        const gm=innerDecl.match(/(?:の配列\s*)?[：:]\s*([^（({←\s,]+)/)
+        if(gm){
+          const vnames=innerDecl
+            .replace(/^[整実文論].*?[：:]/,'')
+            .replace(/^文字列型\s*(?:の配列\s*)?[：:]/,'')
+            .replace(/^構造型\s*(?:の配列\s*)?[：:]/,'')
+            .replace(/[（({].*[）)}]/,'')
+            .split(',')
+          vnames.forEach(v=>{
+            const vt=v.trim().replace(/\s*\/\*.*$|\s*\/\/.*$/,'').replace(/\s*←.*$/,'').trim()
+            if(/^\w+$/.test(vt)) globalVars.add(vt)
+          })
+        }
+        // ② 構造型の場合: メンバー定義を登録
+        if(/^構造型/.test(innerDecl)){
+          const isArrStruct=/^構造型の配列/.test(innerDecl)
+          const memberM=innerDecl.match(/[（({](.+)[）)}]/)
+          const members=memberM?memberM[1].split(',').map(s=>{
+            const m=s.trim().match(/^(.+?)[：:](\w+)$/)
+            return m?{type:m[1].trim(),name:m[2].trim()}:null
+          }).filter(Boolean):[]
+          const varPart=innerDecl.replace(/^構造型(?:の配列)?\s*[：:]/,'').replace(/[（({].+[）)}]/,'').trim()
+          varPart.split(',').forEach(v=>{
+            v=v.trim(); if(!v)return
+            declaredVars.add(v); varTypes[v]='構造型'
+            varTypes[v+'.__members']=members
+            if(!isArrStruct){
+              members.forEach(m=>{
+                vars[v+'.'+m.name]=/文字/.test(m.type)?'':0
+              })
+            }
+          })
+        } else {
+          // ③ 通常型（整数型・実数型・文字列型等）の処理
+          const typeMatch=innerDecl.match(/^(文字列型|[整実文論][数字]?型)(?:の配列)?\s*[：:]/)
+          const declType=typeMatch?typeMatch[1]:'整数型'
+          const isArrDecl=/の配列/.test(innerDecl)
+          // インラインコメントを除去してから変数名・初期値を解析
+          const innerDeclNoComment=innerDecl.replace(/\s*\/\*.*?\*\/|\s*\/\/.*$/g,'').trim()
+          let body=innerDeclNoComment.replace(/^[整実文論数字型の配列\s]+[：:]/,'').trim()
+          const initM=body.match(/^(\w+)\s*←\s*(.+)$/)
+          if(initM){
+            const vname=initM[1].trim(), initRaw=initM[2].trim()
+            varTypes[vname]=declType; declaredVars.add(vname)
+            if(/^\{.+\}$/.test(initRaw)){
+              // 配列初期化 {v1, v2, ...}
+              const elems=initRaw.slice(1,-1).split(',').map(s=>evalExpr(s.trim()))
+              Object.keys(vars).filter(k=>k.startsWith(vname+'[')).forEach(k=>delete vars[k])
+              const isInt=declType==='整数型'
+              elems.forEach((v,i)=>{ vars[vname+'['+(i+arrayBase)+']']=isInt&&typeof v==='number'?Math.trunc(v):v })
+            } else {
+              let val=evalExpr(initRaw)
+              if(declType==='整数型'&&typeof val==='number')val=Math.trunc(val)
+              vars[vname]=val
+            }
+          } else {
+            body.split(',').forEach(d=>{
+              const v=d.trim()
+              if(v&&/^\w+$/.test(v)){
+                declaredVars.add(v); varTypes[v]=declType
+                if(!isArrDecl) vars[v]=0
+              }
+            })
+          }
+        }
+        pc++;return
+      }
+      // 構造型の宣言
+      if(/^構造型/.test(t)){
+        const isArrStruct=/^構造型の配列/.test(t)
+        // フィールド定義: （型:名前,...）または {型:名前,...} の両形式に対応
+        const memberM=t.match(/[（({](.+)[）)}]/)
+        const members=memberM?memberM[1].split(',').map(s=>{
+          const m=s.trim().match(/^(.+?)[：:](\w+)$/)
+          return m?{type:m[1].trim(),name:m[2].trim()}:null
+        }).filter(Boolean):[]
+        const varPart=t.replace(/^構造型(?:の配列)?\s*:/,'').replace(/[（(].+[）)]/,'').trim()
+        varPart.split(',').forEach(v=>{
+          v=v.trim(); if(!v)return
+          declaredVars.add(v); varTypes[v]='構造型'
+          varTypes[v+'.__members']=members
+          if(!isArrStruct){
+            members.forEach(m=>{
+              const key=v+'.'+m.name
+              vars[key]=/文字/.test(m.type)?'':0
+            })
+          }
+        })
+        pc++;return
+      }
+      const typeMatch=t.match(/^(文字列型|[整実文論][数字]?型)(?:の配列)?\s*:/)
+      const declType=typeMatch?typeMatch[1]:'整数型'
+      let body=t.replace(/^[整実文論数字型の配列\s]+:/,'').trim()
+      // 宣言+初期値: 「varName ← initVal」形式（変数が1つの場合）
+      const initM=body.match(/^(\w+)\s*←\s*(.+)$/)
+      if(initM){
+        const vname=initM[1].trim(), initRaw=initM[2].trim()
+        varTypes[vname]=declType; declaredVars.add(vname)
+        if(/^\{.+\}$/.test(initRaw)){
+          const elems=initRaw.slice(1,-1).split(',').map(s=>evalExpr(s.trim()))
+          Object.keys(vars).filter(k=>k.startsWith(vname+'[')).forEach(k=>delete vars[k])
+          const isInt=declType==='整数型'
+          elems.forEach((v,i)=>{ vars[vname+'['+(i+arrayBase)+']']=isInt&&typeof v==='number'?Math.trunc(v):v })
+        } else {
+          let val=evalExpr(initRaw)
+          if(declType==='整数型'&&typeof val==='number')val=Math.trunc(val)
+          vars[vname]=val
+        }
+      } else {
+        // カンマ区切りの複数変数宣言（初期値なし）
+        const isArrDecl2=/の配列/.test(t)
+        body.split(',').forEach(d=>{
+          const v=d.trim()
+          if(v&&/^\w+$/.test(v)){
+            declaredVars.add(v); varTypes[v]=declType
+            if(!isArrDecl2) vars[v]=0  // 配列型はスカラー初期値を設定しない
+          }
+        })
+      }
+      pc++;continue
+    }
+    break
+  }
+  if(pc>=lines.length){finished=true;return}
+  const t=lines[pc].trim()
+  if(/^○/.test(t)){finished=true;return}
+
+  // 代入（関数呼び出しも evalExpr で解決→再帰対応）
+  const asgn=t.match(/^(.+?)\s*←\s*(.+)$/)
+  if(asgn){
+    let lhs=asgn[1].trim(),rhsRaw=asgn[2].trim()
+    // 構造体メンバー代入: b[i].name ← val / a.name ← val
+    const smA=lhs.match(/^(\w+)(?:\[(.+)\])?\.([^\s]+)$/)
+    if(smA){
+      const sname=smA[1],sidxE=smA[2],field=smA[3]
+      let rhs=rhsRaw==='未定義の値'?undefined:evalExpr(rhsRaw)
+      if(sidxE!==undefined){
+        const idx2=Math.round(evalExpr(sidxE.trim()))
+        const memberDef=varTypes[sname+'.__members']||[]
+        if(memberDef.length>0){
+          memberDef.forEach(m=>{
+            const k=sname+'['+idx2+'].'+m.name
+            if(vars[k]===undefined)vars[k]=/文字/.test(m.type)?'':0
+          })
+        }
+        const key=sname+'['+idx2+'].'+field
+        if(rhs===undefined){delete vars[key]}else{vars[key]=rhs}
+      }else{
+        const key=sname+'.'+field
+        if(rhs===undefined){delete vars[key]}else{vars[key]=rhs}
+      }
+      pc++;return
+    }
+    const am=lhs.match(/^(\w+)\[(.+)\]$/)
+    if(am){
+      let name=am[1],aidx=Math.round(evalExpr(am[2]))
+      let rhs=evalExpr(rhsRaw)
+      const key=name+'['+aidx+']'
+      if(rhs===undefined){delete vars[key]}
+      else{if(varTypes[name]==='整数型'&&typeof rhs==='number')rhs=Math.trunc(rhs);vars[key]=rhs}
+    } else if(/^\{.+\}$/.test(rhsRaw)){
+      const elems=rhsRaw.slice(1,-1).split(',').map(s=>evalExpr(s.trim()))
+      Object.keys(vars).filter(k=>k.startsWith(lhs+'[')).forEach(k=>delete vars[k])
+      const isIntArr2=varTypes[lhs]==='整数型'
+      elems.forEach((v,i)=>{ vars[lhs+'['+(i+arrayBase)+']']=isIntArr2&&typeof v==='number'?Math.trunc(v):v })
+      varTypes[lhs]=varTypes[lhs]||'整数型'
+    } else {
+      let rhs=evalExpr(rhsRaw)
+      if(retVal_isArr(rhs,lhs)){
+        Object.keys(vars).filter(k=>k.startsWith(lhs+'[')).forEach(k=>delete vars[k])
+        rhs.__arr.forEach((v,i)=>{ vars[lhs+'['+(i+arrayBase)+']']=v })
+      } else {
+        if(varTypes[lhs]==='整数型'&&typeof rhs==='number')rhs=Math.trunc(rhs)
+        vars[lhs]=rhs
+      }
+    }
+    pc++;return
+  }
+  // 表示する（書式拡張: f文字列・sep/end・桁揃え対応）
+  const pm=t.match(/^表示する\((.+)\)$/)
+  if(pm){const r=evalPrint(pm[1]);addOutput(r.text,false,false,!r.newline);pc++;return}
+  const inputM2=t.match(/^入力する\((.*)\)$/)
+  if(inputM2){
+    const ps=evalExpr(inputM2[1].trim())
+    const val=window.prompt(String(ps===undefined?'':ps))
+    addOutput(String(ps===undefined?'':ps)+(val===null?'（キャンセル）':' → '+val))
+    pc++;return
+  }
+  // do（後判定ループの開始）
+  if(t==='do'){loopStack.push({type:'do',pc});pc++;return}
+  // while（後判定ループの終端 or 前判定ループの開始）
+  if(/^while\s*\(/.test(t)){
+    const cm=t.match(/^while\s*\((.+)\)$/)
+    const topFrame=loopStack[loopStack.length-1]
+    if(topFrame&&topFrame.type==='do'&&isDoEnd(lines,pc)){
+      const cond=cm?evalExpr(cm[1]):false
+      if(cond){pc=topFrame.pc+1}else{loopStack.pop();pc++}
+      return
+    }
+    const cond=cm?evalExpr(cm[1]):true
+    if(cond){loopStack.push({type:'while',pc,cond:cm?cm[1]:''});pc++}
+    else{let d=1,j=pc+1;while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^while\s*\(/.test(lt)&&!isDoEnd(lines,j))d++;if(lt==='endwhile')d--;j++};pc=j}
+    return
+  }
+  if(t==='endwhile'){
+    const f=loopStack[loopStack.length-1]
+    if(f&&f.type==='while'){if(evalExpr(f.cond)){pc=f.pc+1}else{loopStack.pop();pc++}}  /* 条件成立時は本体先頭へ */
+    else pc++
+    return
+  }
+  if(/^for\s*\(/.test(t)){
+    const ctrl=parseForCtrl(t)
+    if(!ctrl)throw new Error(`for文の制御記述を解析できません: 「${t}」`)
+    const topFrame=loopStack[loopStack.length-1]
+    if(topFrame&&topFrame.type==='for'&&topFrame.pc===pc){
+      const end=evalExpr(topFrame.end),step=evalExpr(topFrame.step)
+      const cond=step>=0?vars[topFrame.varName]<=end:vars[topFrame.varName]>=end
+      if(cond){pc++;return}
+      loopStack.pop()
+      let d=1,j=pc+1;while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^for\s*\(/.test(lt))d++;if(lt==='endfor')d--;j++};pc=j;return
+    }
+    vars[ctrl.varName]=Math.trunc(evalExpr(String(ctrl.start)))
+    varTypes[ctrl.varName]=varTypes[ctrl.varName]||'整数型'
+    const end=evalExpr(String(ctrl.end)),step=evalExpr(String(ctrl.step))
+    const cond=step>=0?vars[ctrl.varName]<=end:vars[ctrl.varName]>=end
+    if(cond){loopStack.push({type:'for',pc,varName:ctrl.varName,end:String(ctrl.end),step:String(ctrl.step)});pc++}
+    else{let d=1,j=pc+1;while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^for\s*\(/.test(lt))d++;if(lt==='endfor')d--;j++};pc=j}
+    return
+  }
+  if(t==='endfor'){
+    const f=loopStack[loopStack.length-1]
+    if(f&&f.type==='for'){
+      const step=evalExpr(f.step); vars[f.varName]=Math.trunc(vars[f.varName]+step); pc=f.pc
+    } else pc++
+    return
+  }
+  // if / elseif / else / endif
+  if(/^if\s*\(/.test(t)){
+    const cm=t.match(/^if\s*\((.+)\)$/),cond=cm?evalExpr(cm[1]):true
+    ifStack.push({pc,taken:cond})
+    if(cond){pc++;return}
+    let d=1,j=pc+1
+    while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^if\s*\(/.test(lt))d++;if(lt==='endif')d--;if(d===1&&(/^elseif\s*\(/.test(lt)||lt==='else'))break;j++}
+    pc=j;return
+  }
+  if(/^elseif\s*\(/.test(t)){
+    const f=ifStack[ifStack.length-1]
+    if(f&&f.taken){let d=1,j=pc+1;while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^if\s*\(/.test(lt))d++;if(lt==='endif')d--;j++};ifStack.pop();pc=j;return}
+    const cm=t.match(/^elseif\s*\((.+)\)$/),cond=cm?evalExpr(cm[1]):true
+    if(cond){f.taken=true;pc++;return}
+    let d=1,j=pc+1
+    while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^if\s*\(/.test(lt))d++;if(lt==='endif')d--;if(d===1&&(/^elseif\s*\(/.test(lt)||lt==='else'))break;j++}
+    pc=j;return
+  }
+  if(t==='else'){
+    const f=ifStack[ifStack.length-1]
+    if(f&&f.taken){let d=1,j=pc+1;while(j<lines.length&&d>0){const lt=lines[j].trim();if(/^if\s*\(/.test(lt))d++;if(lt==='endif')d--;j++};ifStack.pop();pc=j}
+    else{if(f)f.taken=true;pc++}
+    return
+  }
+  if(t==='endif'){ifStack.pop();pc++;return}
+  // break: 最内ループを抜ける
+  if(t==='break'){
+    const f=loopStack.pop()
+    if(!f)throw new Error('break がループの外で使われています')
+    if(f.type==='do'){pc=doLoopMap(lines).pair.get(f.pc)+1;return}  // do ループは終端 while(条件) の次へ
+    const endKw=f.type==='for'?'endfor':'endwhile'
+    let d=1,j=f.pc+1
+    while(j<lines.length&&d>0){
+      const lt=lines[j].trim()
+      const startKw=f.type==='for'?/^for\s*\(/:  /^while\s*\(/
+      if(startKw.test(lt)&&!(f.type!=='for'&&isDoEnd(lines,j)))d++
+      if(lt===endKw)d--
+      j++
+    }
+    pc=j;return
+  }
+
+  // 末尾追加
+  const appendM=t.match(/^(\w+)の末尾に\s*(.+?)\s*を追加する$/)
+  if(appendM){
+    const name=appendM[1],val=evalExpr(appendM[2])
+    let cnt=0
+    while(vars[name+'['+(arrayBase+cnt)+']']!==undefined)cnt++
+    vars[name+'['+(arrayBase+cnt)+']']=val;pc++;return
+  }
+  // return（return val / return ← val の両形式対応）
+  if(/^return\b/.test(t)){
+    const retM=t.match(/^return\s*(?:←\s*)?(.+)$/)
+    if(retM){
+      const retName=retM[1].trim()
+      const arrKeys=Object.keys(vars).filter(k=>k.startsWith(retName+'[')).sort((a,b)=>
+        parseInt(a.match(/\[(\d+)\]/)[1])-parseInt(b.match(/\[(\d+)\]/)[1]))
+      if(arrKeys.length>0)pendingReturn={__arr:arrKeys.map(k=>vars[k])}
+      else pendingReturn=evalExpr(retName)
+    } else pendingReturn=undefined
+    loopStack=[];ifStack=[]  // ループ途中のreturnに対応
+    return
+  }
+  pc++
+}
+
+function retVal_isArr(rhs,lhs){return rhs&&typeof rhs==='object'&&rhs.__arr}
+
+// 式全体が「関数名(...)」形式かチェック。括弧が対応している場合のみ [fname, argStr] を返す
+function matchFuncCall(expr){
+  expr=expr.trim()
+  // 末尾が ) でなければ関数呼び出しではない
+  if(!expr.endsWith(')'))return null
+  // 関数名: ASCII英数字・アンダースコア・日本語文字（平仮名・片仮名・漢字）
+  const m=expr.match(/^([\w　-鿿豈-﫿゠-ヿ぀-ゟ]+)\(/)
+  if(!m)return null
+  const fname=m[1]
+  // fname( から始まる対応する閉じ括弧が末尾かを確認
+  let depth=0
+  for(let i=fname.length;i<expr.length;i++){
+    if(expr[i]==='(')depth++
+    else if(expr[i]===')'){
+      depth--
+      if(depth===0){
+        // ここで閉じた。末尾なら関数呼び出し、そうでなければ違う
+        if(i===expr.length-1)return [fname,expr.slice(fname.length+1,-1)]
+        else return null  // 途中で閉じた → 関数呼び出しではない
+      }
+    }
+  }
+  return null
+}
+
+// カンマ区切り引数を括弧ネストを考慮して分割
+// ( ) だけでなく { } [ ] も深さカウントし、配列リテラル引数を正しく扱う
+function splitArgs(s){
+  const args=[]
+  let depth=0,cur=''
+  for(const c of s){
+    if(c==='('||c==='{'||c==='[')depth++
+    else if(c===')'||c==='}'||c===']')depth--
+    if(c===','&&depth===0){args.push(cur);cur=''}
+    else cur+=c
+  }
+  if(cur.trim())args.push(cur)
+  return args
+}
+
+// StepBoard v2.1 - UI
+// 描画・コードビュー・トレースタブ・ステップ実行制御
+
+function finish(){
+  finished=true;running=false
+  setStatus('done','実行完了')
+  renderCode(lines)  // ハイライトをクリア
+  renderOutput(output)
+  addOutput('— 正常終了 —',false,true)
+}
+
+// ===========================================================
+//  stepNext / continueRun
+// ===========================================================
+function fatalError(msg){
+  // 実行時エラーに行番号とコード内容を付加
+  const lineNo=pc+1
+  const lineContent=(pc>=0&&pc<lines.length)?lines[pc].trim().slice(0,40):''
+  const lineInfo=lineContent?` （行 ${lineNo}: 「${lineContent}」）`:` （行 ${lineNo}）`
+  addOutput(msg+lineInfo,true)
+  setStatus('error','実行時エラー')
+  finished=true
+  const _bs=document.getElementById('btn-step');if(_bs)_bs.disabled=true
+  const _bc=document.getElementById('btn-cont');if(_bc)_bc.disabled=true
+  // 現在行を赤くする
+  const cur=document.getElementById('cl'+pc)
+  if(cur)cur.classList.add('err-line')
+}
+
+function stepNext(){
+  if(finished||!running)return
+  const delay=getStepDelay()
+  if(delay>0){
+    setTimeout(()=>{ _doStep() },delay)
+  } else {
+    _doStep()
+  }
+}
+
+function _doStep(){
+  if(finished||!running)return
+  let prev=JSON.stringify(vars)
+  try{
+    executeStep()
+    const prevObj=JSON.parse(prev)
+    renderVars(vars,prevObj)
+    renderVisual(vars,prevObj)
+    renderOutput(output)
+    renderCode(lines)
+  }catch(e){fatalError('実行時エラー: '+e.message)}
+}
+
+function continueRun(){
+  if(finished||!running)return
+  const delay=getStepDelay()
+  let max=50000
+  if(delay>0){
+    // 待ち時間あり: 1ステップごとにUI更新してsetTimeoutで次ステップ
+    function tickSlow(){
+      if(finished||max--<=0){
+        renderOutput(output)
+        if(max<=0){addOutput('実行時エラー: 無限ループを検出しました（50,000ステップ超）（行 '+(pc+1)+' 付近）',true);setStatus('error','タイムアウト');finished=true}
+        return
+      }
+      // ブレークポイント判定: 実行前にチェック（最初の1回はスキップ）
+      if(max<49999&&!finished&&breakpoints.has(pc)){
+        renderCode(lines);renderOutput(output)
+        setStatus('paused','ブレークポイントで停止 — 行'+(pc+1));return
+      }
+      let prev=JSON.stringify(vars)
+      try{executeStep()}catch(e){fatalError('実行時エラー: '+e.message);renderOutput(output);return}
+      // executeStep後チェック: 空行スキップでpcが進んだ先にBPがある場合
+      if(!finished&&breakpoints.has(pc)){
+        const prevObj2a=JSON.parse(prev)
+        renderVars(vars,prevObj2a);renderVisual(vars,prevObj2a)
+        renderCode(lines);renderOutput(output)
+        setStatus('paused','ブレークポイントで停止 — 行'+(pc+1));return
+      }
+      const prevObj2=JSON.parse(prev)
+      renderVars(vars,prevObj2)
+      renderVisual(vars,prevObj2)
+      renderOutput(output)
+      renderCode(lines)
+      setTimeout(tickSlow,delay)
+    }
+    tickSlow()
+  } else {
+    // 待ち時間なし: 同期ループで一気に実行し最後にUI一括更新
+    let prev=JSON.stringify(vars)
+    while(!finished&&max-->0){
+      // ブレークポイント判定: 実行前にチェック（ただし最初の1回はスキップ）
+      if(max<49999&&!finished&&breakpoints.has(pc)){
+        renderVars(vars,JSON.parse(prev))
+        renderCode(lines);renderOutput(output)
+        setStatus('paused','ブレークポイントで停止 — 行'+(pc+1));return
+      }
+      const prevSnap=prev
+      try{executeStep()}catch(e){fatalError('実行時エラー: '+e.message);break}
+      // executeStep後チェック: 空行スキップ・関数return後にBPがある場合
+      if(!finished&&breakpoints.has(pc)){
+        renderVars(vars,JSON.parse(prevSnap))
+        renderCode(lines);renderOutput(output)
+        setStatus('paused','ブレークポイントで停止 — 行'+(pc+1));return
+      }
+      prev=JSON.stringify(vars)
+    }
+    if(max<=0){addOutput('実行時エラー: 無限ループを検出しました（50,000ステップ超）（行 '+(pc+1)+' 付近）',true);setStatus('error','タイムアウト');finished=true}
+    renderVars(vars,JSON.parse(prev))
+    renderVisual(vars,JSON.parse(prev))
+    renderOutput(output)
+    renderCode(lines)
+  }
+}
+
+// noNewline=true のとき次の出力と同じ行に連結する（end="" 対応）
+function addOutput(text,isErr,isInfo,noNewline){
+  // 直前エントリが noNewline なら連結
+  if(output.length>0&&output[output.length-1].noNewline){
+    const prev=output[output.length-1]
+    prev.text+=text
+    prev.noNewline=!!noNewline
+    renderOutput(output)
+    return
+  }
+  output.push({text,isErr:!!isErr,isInfo:!!isInfo,noNewline:!!noNewline})
+  renderOutput(output)
+}
+
+// ===========================================================
+//  レンダリング
+// ===========================================================
+function renderOutput(out){
+  const el=document.getElementById('output')
+  if(!out.length){el.innerHTML='<span style="color:var(--text-muted);font-size:12px">出力なし</span>';return}
+  el.innerHTML=out.map(o=>{
+    let cls=o.isErr?'out-err':o.isInfo?'out-info':'out-normal'
+    return `<div class="${cls}">${esc(String(o.text))}</div>`
+  }).join('')
+  el.scrollTop=el.scrollHeight
+}
+
+// コードビュー（ドラッグ可能フローティングパネル）
+function openCodeWin(){
+  let ov=document.getElementById('code-overlay')
+  if(!ov){
+    ov=document.createElement('div')
+    ov.id='code-overlay'
+    ov.style.position='fixed'
+    ov.style.top='60px'
+    ov.style.left='50%'
+    ov.style.width='480px'
+    ov.style.height='500px'
+    ov.style.background='var(--surface-1)'
+    ov.style.border='1px solid var(--border-strong)'
+    ov.style.borderRadius='8px'
+    ov.style.boxShadow='0 8px 32px rgba(0,0,0,.25)'
+    ov.style.display='flex'
+    ov.style.flexDirection='column'
+    ov.style.zIndex='200'
+    ov.style.minWidth='300px'
+    ov.style.minHeight='200px'
+    ov.innerHTML=`
+      <div id="cv-titlebar" style="padding:7px 10px;background:var(--surface-2);border-bottom:1px solid var(--border);border-radius:8px 8px 0 0;display:flex;align-items:center;gap:8px;flex-shrink:0;cursor:move;user-select:none;font-size:12px">
+        <span style="font-weight:600;color:var(--text-primary)">📋 コードビュー</span>
+        <span id="cv-status" style="color:#2980b9;font-size:11px"></span>
+        <div style="margin-left:auto;display:flex;gap:5px">
+          <button id="cv-btn-start" onclick="startDebug()" style="padding:3px 10px;font-size:12px;border:0.5px solid var(--border-strong);border-radius:5px;background:#2980b9;color:#fff;cursor:pointer">▶ 実行開始</button>
+          <button id="cv-btn-step" onclick="stepNext()" style="padding:3px 10px;font-size:12px;border:0.5px solid var(--border-strong);border-radius:5px;background:var(--surface-1);color:var(--text-primary);cursor:pointer">→ ステップ</button>
+          <button id="cv-btn-cont" onclick="continueRun()" style="padding:3px 10px;font-size:12px;border:0.5px solid var(--border-strong);border-radius:5px;background:var(--surface-1);color:var(--text-primary);cursor:pointer">▶▶ 続行</button>
+          <button onclick="resetDebug()" style="padding:3px 10px;font-size:12px;border:0.5px solid var(--border-strong);border-radius:5px;background:var(--surface-1);color:var(--text-primary);cursor:pointer">↺ リセット</button>
+          <button onclick="document.getElementById('code-overlay').style.display='none'" style="padding:3px 8px;font-size:12px;border:0.5px solid var(--border-strong);border-radius:5px;background:var(--surface-1);color:var(--text-muted);cursor:pointer">✕</button>
+        </div>
+      </div>
+      <div id="cv-hint" style="font-size:11px;color:var(--text-muted);padding:2px 10px;background:var(--surface-2);border-bottom:1px solid var(--border);flex-shrink:0">行クリック = ブレークポイント &nbsp;|&nbsp; タイトルバーをドラッグで移動</div>
+      <div id="cv-scroll" style="flex:1;overflow:auto;min-height:0">
+        <table id="cv-table" style="border-collapse:collapse;width:100%;min-width:max-content;font-family:var(--font-mono);font-size:13px;line-height:1.7"></table>
+      </div>
+      <div id="cv-resize-handle" style="position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:se-resize;opacity:0.4">◢</div>`
+    document.body.appendChild(ov)
+
+    // タイトルバーのドラッグ移動
+    const tb=ov.querySelector('#cv-titlebar')
+    let dx=0,dy=0,ox=0,oy=0,dragging=false
+    tb.addEventListener('mousedown',function(e){
+      if(e.target.tagName==='BUTTON')return
+      dragging=true
+      const r=ov.getBoundingClientRect()
+      ox=e.clientX-r.left; oy=e.clientY-r.top
+      document.body.style.userSelect='none'
+      e.preventDefault()
+    })
+    document.addEventListener('mousemove',function(e){
+      if(!dragging)return
+      ov.style.left=Math.max(0,Math.min(window.innerWidth-100,e.clientX-ox))+'px'
+      ov.style.top=Math.max(0,Math.min(window.innerHeight-40,e.clientY-oy))+'px'
+    })
+    document.addEventListener('mouseup',function(){
+      dragging=false; document.body.style.userSelect=''
+    })
+
+    // 右下のリサイズハンドル
+    const rh=ov.querySelector('#cv-resize-handle')
+    let rDrag=false,rX=0,rY=0,rW=0,rH=0
+    rh.addEventListener('mousedown',function(e){
+      rDrag=true; rX=e.clientX; rY=e.clientY
+      rW=ov.offsetWidth; rH=ov.offsetHeight
+      document.body.style.userSelect='none'
+      e.preventDefault()
+    })
+    document.addEventListener('mousemove',function(e){
+      if(!rDrag)return
+      ov.style.width=Math.max(300,rW+(e.clientX-rX))+'px'
+      ov.style.height=Math.max(200,rH+(e.clientY-rY))+'px'
+    })
+    document.addEventListener('mouseup',function(){
+      rDrag=false; document.body.style.userSelect=''
+    })
+  } else {
+    ov.style.display='flex'
+  }
+  // エディタの内容を表示（未実行時はlinesが空なのでsrcから取得）
+  const _src=document.getElementById('src')
+  const _ls=lines.length?lines:(_src?_src.value.split('\n'):[])
+  renderCode(_ls)
+}
+
+function renderCode(ls,errLines=[]){
+  const ov=document.getElementById('code-overlay')
+  if(!ov||ov.style.display==='none')return
+  const tbl=document.getElementById('cv-table')
+  if(!tbl)return
+  const errSet=new Set(errLines)
+
+  tbl.innerHTML=ls.map((l,i)=>{
+    const hasBp=breakpoints.has(i)
+    const isErr=errSet.has(i)
+    const isCur=running&&!finished&&i===pc&&pc>=0&&pc<ls.length
+    let rowBg='',rowColor=''
+    if(isErr){rowBg='rgba(180,60,60,0.18)';rowColor='var(--text-danger)'}
+    else if(isCur){rowBg='#2980b9';rowColor='#fff'}
+    else if(hasBp){rowBg='rgba(180,60,60,0.1)'}
+    const lnColor=isCur?'rgba(255,255,255,0.7)':isErr?'var(--text-danger)':'var(--text-muted)'
+    const dot=hasBp&&!isErr?`<span style="color:${isCur?'#fff':'#c0392b'}">●</span> `:'  '
+    const escaped=l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    return `<tr style="background:${rowBg};color:${rowColor};cursor:pointer" onclick="toggleBp(${i})">
+      <td style="width:40px;text-align:right;padding:0 6px;color:${lnColor};user-select:none;border-right:1px solid var(--border);white-space:nowrap">${i+1}</td>
+      <td style="padding:0 8px;white-space:pre">${dot}${escaped||' '}</td>
+    </tr>`
+  }).join('')
+
+  // ステータス・ボタン更新
+  const st=document.getElementById('cv-status')
+  if(st) st.textContent=running&&!finished?`● 実行中 — 行 ${pc+1}`:finished?'✓ 完了 — ↺ リセットで再実行':''
+  const bs=document.getElementById('cv-btn-step')
+  const bc=document.getElementById('cv-btn-cont')
+  const bstart=document.getElementById('cv-btn-start')
+  const canStep=running&&!finished
+  if(bs){bs.disabled=!canStep;bs.style.display=canStep?'':'none'}
+  if(bc){bc.disabled=!canStep;bc.style.display=canStep?'':'none'}
+  if(bstart){bstart.style.display=canStep?'none':'inline-block'}
+
+  // 現在行へスクロール
+  const rows=tbl.querySelectorAll('tr')
+  if(rows[pc]) rows[pc].scrollIntoView({block:'center',behavior:'smooth'})
+}
+
+
+function highlightLine(){
+  const ov=document.getElementById('code-overlay')
+  if(!ov||ov.style.display==='none') openCodeWin()
+  else renderCode(lines)
+}
+
+function syncEditorScroll(){} // 廃止（互換性のため残す）
+
+function toggleBp(i){
+  if(breakpoints.has(i))breakpoints.delete(i)
+  else breakpoints.add(i)
+  // lines が空の場合はエディタのテキストから取得
+  const _ls=lines.length?lines:(()=>{
+    const src=document.getElementById('src')
+    return src?src.value.split('\n'):[]
+  })()
+  renderCode(_ls)
+}
+
+// ===========================================================
+//  タブ切り替え
+// ===========================================================
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+    b.classList.toggle('active',['watch','visual'][i]===name)
+  })
+  document.getElementById('tab-watch').classList.toggle('active',name==='watch')
+  document.getElementById('tab-visual').classList.toggle('active',name==='visual')
+}
+
+// ===========================================================
+//  トレースパネル描画
+// ===========================================================
+let prevVarsForVis={}
+
+function renderVisual(v, prev){
+  const panel=document.getElementById('visual-panel')
+  if(!panel)return
+  const tab=document.getElementById('tab-visual')
+  if(!tab||!tab.classList.contains('active'))return  // 非表示時はスキップ
+
+  // 変数を分類
+  const scalars={}
+  const arrays1d={}   // {arrName: {idx: val}}
+  const arrays2d={}   // {arrName: {row: {col: val}}}
+  const structs={}    // {varName: {field: val}}        スカラー構造体
+  const structArrs={} // {arrName: {idx: {field: val}}} 構造体配列
+
+  Object.entries(v).forEach(([k,val])=>{
+    // 構造体配列メンバー: arr[i].field
+    const ms=k.match(/^(\w+)\[(\d+)\]\.(\w+)$/)
+    if(ms){
+      const [,name,idx,field]=ms
+      if(!structArrs[name])structArrs[name]={}
+      const i=parseInt(idx)
+      if(!structArrs[name][i])structArrs[name][i]={}
+      structArrs[name][i][field]=val
+      return
+    }
+    // スカラー構造体メンバー: a.field
+    const msc=k.match(/^(\w+)\.(\w+)$/)
+    if(msc&&!k.includes('.__')){
+      const [,name,field]=msc
+      if(!structs[name])structs[name]={}
+      structs[name][field]=val
+      return
+    }
+    const m2=k.match(/^(\w+)\[(\d+),(\d+)\]$/)
+    const m1=k.match(/^(\w+)\[(\d+)\]$/)
+    if(m2){
+      const [,name,r,c]=m2
+      if(!arrays2d[name])arrays2d[name]={}
+      if(!arrays2d[name][parseInt(r)])arrays2d[name][parseInt(r)]={}
+      arrays2d[name][parseInt(r)][parseInt(c)]=val
+    } else if(m1){
+      const [,name,idx]=m1
+      if(!arrays1d[name])arrays1d[name]={}
+      arrays1d[name][parseInt(idx)]=val
+    } else if(/^\w+$/.test(k)){
+      scalars[k]=val
+    }
+  })
+
+  let html=''
+
+  // スカラー変数
+  const scalarKeys=Object.keys(scalars)
+  if(scalarKeys.length){
+    html+=`<div class="vis-section"><div class="vis-label">📦 変数</div><div class="vis-scalar">`
+    scalarKeys.forEach(k=>{
+      const changed=prev&&prev[k]!==v[k]
+      html+=`<div class="vis-scalar-item">
+        <span class="vis-scalar-name">${esc(k)}</span>
+        <div class="vis-scalar-val${changed?' changed':''}" id="vs_${k}">${esc(String(v[k]))}</div>
+      </div>`
+    })
+    html+=`</div></div>`
+  }
+
+  // 1次元配列
+  Object.entries(arrays1d).forEach(([name,idxMap])=>{
+    const idxs=Object.keys(idxMap).map(Number).sort((a,b)=>a-b)
+    if(!idxs.length)return
+    const minIdx=idxs[0], maxIdx=idxs[idxs.length-1]
+    // 連続範囲を表示
+    html+=`<div class="vis-section"><div class="vis-label">📋 ${esc(name)}（1次元配列）</div><div class="vis-array">`
+    for(let i=minIdx;i<=maxIdx;i++){
+      const key=name+'['+i+']'
+      const val=idxMap[i]
+      const changed=prev&&prev[key]!==v[key]
+      const empty=val===undefined
+      html+=`<div class="vis-cell">
+        <div class="vis-cell-idx">[${i}]</div>
+        <div class="vis-cell-val${changed?' changed':''}${empty?' empty':''}">${empty?'—':esc(String(val))}</div>
+      </div>`
+    }
+    html+=`</div></div>`
+  })
+
+  // 2次元配列
+  Object.entries(arrays2d).forEach(([name,rowMap])=>{
+    const rows=Object.keys(rowMap).map(Number).sort((a,b)=>a-b)
+    if(!rows.length)return
+    // 全列インデックスを取得
+    const allCols=new Set()
+    rows.forEach(r=>Object.keys(rowMap[r]).forEach(c=>allCols.add(parseInt(c))))
+    const cols=[...allCols].sort((a,b)=>a-b)
+    const gridCols=cols.length+1
+
+    html+=`<div class="vis-section"><div class="vis-label">🗂 ${esc(name)}（2次元配列）</div>`
+    html+=`<div class="vis-grid" style="grid-template-columns:repeat(${gridCols},auto)">`
+    // ヘッダ行（列番号）
+    html+=`<div class="vis-grid-header"></div>`
+    cols.forEach(c=>{ html+=`<div class="vis-grid-header">[,${c}]</div>` })
+    // データ行
+    rows.forEach(r=>{
+      html+=`<div class="vis-grid-header">[${r},]</div>`
+      cols.forEach(c=>{
+        const key=name+'['+r+','+c+']'
+        const val=v[key]
+        const changed=prev&&prev[key]!==v[key]
+        html+=`<div class="vis-grid-cell${changed?' changed':''}">${val!==undefined?esc(String(val)):'—'}</div>`
+      })
+    })
+    html+=`</div></div>`
+  })
+
+  // スカラー構造体
+  Object.entries(structs).forEach(([name,fields])=>{
+    html+=`<div class="vis-section"><div class="vis-label">🏗 ${esc(name)}（構造体）</div>`
+    html+=`<div class="vis-array">`
+    Object.entries(fields).forEach(([field,val])=>{
+      const key=name+'.'+field
+      const changed=prev&&prev[key]!==v[key]
+      html+=`<div class="vis-cell">
+        <div class="vis-cell-idx">.${esc(field)}</div>
+        <div class="vis-cell-val${changed?' changed':''}">${esc(String(val))}</div>
+      </div>`
+    })
+    html+=`</div></div>`
+  })
+
+  // 構造体配列
+  Object.entries(structArrs).forEach(([name,idxMap])=>{
+    const idxs=Object.keys(idxMap).map(Number).sort((a,b)=>a-b)
+    if(!idxs.length)return
+    // 全フィールド名を収集
+    const allFields=[]
+    idxs.forEach(i=>Object.keys(idxMap[i]).forEach(f=>{if(!allFields.includes(f))allFields.push(f)}))
+    const gridCols=allFields.length+1
+    html+=`<div class="vis-section"><div class="vis-label">🏗 ${esc(name)}（構造体配列）</div>`
+    html+=`<div class="vis-grid" style="grid-template-columns:repeat(${gridCols},auto)">`
+    // ヘッダ行
+    html+=`<div class="vis-grid-header"></div>`
+    allFields.forEach(f=>{ html+=`<div class="vis-grid-header">.${esc(f)}</div>` })
+    // データ行
+    idxs.forEach(i=>{
+      html+=`<div class="vis-grid-header">[${i}]</div>`
+      allFields.forEach(f=>{
+        const key=name+'['+i+'].'+f
+        const val=idxMap[i][f]
+        const changed=prev&&prev[key]!==v[key]
+        html+=`<div class="vis-grid-cell${changed?' changed':''}">${val!==undefined?esc(String(val)):'—'}</div>`
+      })
+    })
+    html+=`</div></div>`
+  })
+
+  if(!html) html=`<div style="color:var(--text-muted);font-size:12px;padding:12px">実行するとここに配列・変数が表示されます</div>`
+  panel.innerHTML=html
+
+  // changed クラスを一定時間後に消す
+  setTimeout(()=>{
+    document.querySelectorAll('.changed').forEach(el=>el.classList.remove('changed'))
+  }, 600)
+}
+
+function renderVars(v,prev){
+  const body=document.getElementById('vars-body')
+  // globalVarsに登録されているが vars に一切エントリがない変数（初期値なし配列など）を補完
+  const vCopy=Object.assign({},v)
+  if(typeof globalVars!=='undefined'){
+    globalVars.forEach(gname=>{
+      const hasEntry=Object.keys(vCopy).some(k=>{
+        const base=k.includes('[')?k.replace(/\[.*/,''):k.includes('.')?k.replace(/\..*/,''):k
+        return base===gname
+      })
+      if(!hasEntry) vCopy[gname]=undefined
+    })
+  }
+  const entries=Object.entries(vCopy)
+  if(!entries.length){
+    body.innerHTML='<tr><td colspan="3" style="color:var(--text-muted);padding:8px 10px;font-size:12px">変数なし</td></tr>'
+    return
+  }
+
+  function makeRow([k,val]){
+    const changed=prev&&JSON.stringify(prev[k])!==JSON.stringify(val)
+    let type,disp
+    if(val===undefined){
+      // varTypesから型情報を取得（大域配列の初期値なし宣言など）
+      const baseName=k.includes('[')?k.replace(/\[.*/,''):k.includes('.')?k.replace(/\..*/,''):k
+      const declT=(typeof varTypes!=='undefined'&&varTypes[baseName])||'整数型'
+      type=declT+(k===baseName?'の配列':'')
+      disp='—'
+    } else {
+      type=typeof val==='boolean'?'論理型':typeof val==='string'?'文字列型':Number.isInteger(val)?'整数型':'実数型'
+      disp=typeof val==='boolean'?(val?'真':'偽'):String(val)
+    }
+    return `<tr><td>${esc(k)}</td><td class="${changed?'changed':''}">${esc(disp)}</td><td style="color:var(--text-muted)">${type}</td></tr>`
+  }
+
+  function sectionHeader(label){
+    return `<tr><td colspan="3" style="font-size:11px;color:var(--text-muted);padding:4px 8px 2px;background:var(--surface-1);border-top:1px solid var(--border)">${label}</td></tr>`
+  }
+
+  // 関数実行中: 引数とローカル変数を分けて表示
+  if(callStack.length>0){
+    const frame=callStack[callStack.length-1]
+    const def=functions[frame.fname]||{params:[]}
+    // 引数名一覧（スカラー・配列どちらも）
+    const paramNames=new Set(def.params.map(p=>p.name))
+
+    const paramEntries=[], globalEntries=[], localEntries=[]
+    // globalVars に登録されている変数名ベースのキー集合
+    const globalBaseSet=globalVars||new Set()
+    for(const [k,val] of entries){
+      // 配列要素はベース名で判定（array[1] → array, arr[i].field → arr）
+      const base=k.includes('[')?k.replace(/\[.*/,''):k.includes('.')?k.replace(/\..*/,''):k
+      if(paramNames.has(base)){
+        paramEntries.push([k,val])
+      } else if(globalBaseSet.has(base)){
+        globalEntries.push([k,val])
+      } else {
+        localEntries.push([k,val])
+      }
+    }
+    // globalVars に登録されているが vars にエントリがない変数（初期値なし配列等）をプレースホルダー表示
+    const seenBases=new Set(globalEntries.map(([k])=>k.includes('[')?k.replace(/\[.*/,''):k.includes('.')?k.replace(/\..*/,''):k))
+    globalBaseSet.forEach(gname=>{
+      if(!seenBases.has(gname)){
+        // varsに配列要素が一つもない大域配列 → 行として追加
+        globalEntries.push([gname, undefined])
+      }
+    })
+
+    let html=''
+    const fname=frame.fname||'関数'
+    if(paramEntries.length){
+      html+=sectionHeader(`📥 ${fname} の引数`)
+      html+=paramEntries.map(makeRow).join('')
+    }
+    if(localEntries.length){
+      html+=sectionHeader(`📋 ${fname} のローカル変数`)
+      html+=localEntries.map(makeRow).join('')
+    }
+    if(globalEntries.length){
+      html+=sectionHeader('🌐 大域変数')
+      html+=globalEntries.map(makeRow).join('')
+    }
+    if(!html){
+      html='<tr><td colspan="3" style="color:var(--text-muted);padding:8px 10px;font-size:12px">変数なし</td></tr>'
+    }
+    body.innerHTML=html
+    return
+  }
+
+  // 通常時: スカラー / 構造体 / 1次元配列 / 2次元配列 を分けて表示
+  const structEntries=entries.filter(([k])=>k.includes('.') && !k.includes('.__'))
+  const scalarEntries=entries.filter(([k])=>!/\[/.test(k)&&!k.includes('.'))
+  const arr1Entries=entries.filter(([k])=>/\[\d+\]$/.test(k))
+  const arr2Entries=entries.filter(([k])=>/\[\d+,\d+\]$/.test(k))
+  // 構造体配列メンバー: arr[i].field
+  const structArrEntries=entries.filter(([k])=>/\[\d+\]\.[^.]+$/.test(k))
+  let html=''
+  if(scalarEntries.length){
+    html+=sectionHeader('変数')
+    html+=scalarEntries.map(makeRow).join('')
+  }
+  if(structEntries.length){
+    html+=sectionHeader('構造体メンバー')
+    html+=structEntries.map(makeRow).join('')
+  }
+  if(arr1Entries.length){
+    html+=sectionHeader('配列要素（1次元）')
+    html+=arr1Entries.map(makeRow).join('')
+  }
+  if(arr2Entries.length){
+    html+=sectionHeader('配列要素（2次元）')
+    html+=arr2Entries.map(makeRow).join('')
+  }
+  if(structArrEntries.length){
+    html+=sectionHeader('構造体配列メンバー')
+    html+=structArrEntries.map(makeRow).join('')
+  }
+  body.innerHTML=html
+}
+
+// init
+loadSample("s1")
+updateLineNos()
+
+// ===========================================================
+//  リサイズ機能
+// ===========================================================
+;(function(){
+  const hRes=document.getElementById('h-resizer')
+  const left=document.getElementById('left')
+  const app=document.getElementById('app')
+  const vRes1=document.getElementById('v-resizer-1')
+  const varsW=document.getElementById('vars-wrap')
+  const outW=document.getElementById('output-wrap')
+  if(!hRes||!left||!vRes1||!varsW||!outW)return
+
+  // 左右リサイズ
+  let hDrag=false,hX=0,hW=0
+  hRes.addEventListener('mousedown',function(e){
+    hDrag=true;hX=e.clientX;hW=left.offsetWidth
+    hRes.classList.add('dragging');document.body.classList.add('h-drag')
+    e.preventDefault()
+  })
+  document.addEventListener('mousemove',function(e){
+    if(!hDrag)return
+    const w=Math.max(200,Math.min(app.offsetWidth-216,hW+e.clientX-hX))
+    left.style.width=w+'px'
+  })
+  document.addEventListener('mouseup',function(){
+    if(!hDrag)return
+    hDrag=false;hRes.classList.remove('dragging');document.body.classList.remove('h-drag')
+  })
+
+  // 縦リサイズ（変数ウォッチ↔出力）
+  let vDrag=false,vY=0,vH=0,vH2=0
+  vRes1.addEventListener('mousedown',function(e){
+    vDrag=true;vY=e.clientY;vH=varsW.offsetHeight;vH2=outW.offsetHeight
+    vRes1.classList.add('dragging');document.body.classList.add('v-drag')
+    e.preventDefault()
+  })
+  document.addEventListener('mousemove',function(e){
+    if(!vDrag)return
+    const dy=e.clientY-vY
+    varsW.style.flex='none'
+    varsW.style.height=Math.max(60,vH+dy)+'px'
+    outW.style.height=Math.max(60,vH2-dy)+'px'
+  })
+  document.addEventListener('mouseup',function(){
+    if(!vDrag)return
+    vDrag=false;vRes1.classList.remove('dragging');document.body.classList.remove('v-drag')
+  })
+})()
+
+// ===========================================================
+//  ステップ間隔（continueRunで使用）
+// ===========================================================
+function getStepDelay(){
+  return parseInt(document.getElementById('step-delay').value)||0
+}
+
+// StepBoard v2.1 - Help
+// ヘルプHTML生成（単一ファイル版互換用）
+
+function helpHTML(){
+return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>StepBoard ヘルプ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,'Hiragino Sans',sans-serif;font-size:14px;line-height:1.7;
+  background:#fafaf8;color:#1a1a18;padding:0}
+#toc-wrap{position:fixed;top:0;left:0;width:180px;height:100vh;overflow-y:auto;
+  background:#f0ede6;border-right:1px solid #ddd;padding:12px 8px}
+#toc-wrap h2{font-size:12px;color:#888;font-weight:600;letter-spacing:.05em;
+  padding:4px 8px;margin-bottom:4px}
+#toc-wrap a{display:block;font-size:12px;padding:4px 8px;border-radius:4px;
+  color:#444;text-decoration:none}
+#toc-wrap a:hover{background:#e0ddd6;color:#000}
+#content{margin-left:180px;padding:24px 28px;max-width:680px}
+h1{font-size:18px;font-weight:600;padding-bottom:8px;
+  border-bottom:2px solid #c8b97a;margin-bottom:20px;color:#2a2a20}
+h2{font-size:15px;font-weight:600;margin:28px 0 10px;padding:6px 10px;
+  background:#f0ede6;border-left:4px solid #c8b97a;border-radius:0 4px 4px 0}
+h3{font-size:13px;font-weight:600;margin:16px 0 6px;color:#444}
+p{margin:6px 0 10px}
+ul,ol{padding-left:20px;margin:4px 0 10px}
+li{margin:3px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:13px}
+th{background:#f0ede6;padding:6px 10px;border:1px solid #ccc;text-align:left;font-weight:600}
+td{padding:5px 10px;border:1px solid #ddd;vertical-align:top}
+code,kbd{font-family:'Consolas','Courier New',monospace;font-size:12px;
+  background:#e8e5de;padding:1px 5px;border-radius:3px}
+pre{background:#1e1e1c;color:#d4d0c8;font-family:'Consolas','Courier New',monospace;
+  font-size:12px;padding:12px 14px;border-radius:6px;overflow-x:auto;
+  margin:8px 0 14px;line-height:1.6}
+.note{background:#fffbe6;border:1px solid #e8d87a;border-radius:4px;
+  padding:8px 12px;margin:10px 0;font-size:13px}
+.warn{background:#fff0f0;border:1px solid #f0a0a0;border-radius:4px;
+  padding:8px 12px;margin:10px 0;font-size:13px}
+.step{counter-reset:step}
+.step li{list-style:none;padding-left:8px}
+.step li::before{counter-increment:step;content:counter(step);
+  display:inline-block;width:20px;height:20px;line-height:20px;
+  text-align:center;background:#c8b97a;color:#fff;border-radius:50%;
+  font-size:11px;font-weight:700;margin-right:8px;flex-shrink:0}
+</style>
+</head>
+<body>
+<div id="toc-wrap">
+  <h2>目次</h2>
+  <a href="#sec-start">▶ 基本的な使い方</a>
+  <a href="#sec-rules">▶ 記述ルール</a>
+  <a href="#sec-decl">▶ 変数宣言</a>
+  <a href="#sec-assign">▶ 代入</a>
+  <a href="#sec-io">▶ 入出力</a>
+  <a href="#sec-if">▶ 条件分岐</a>
+  <a href="#sec-while">▶ while ループ（前判定）</a>
+  <a href="#sec-dowhile">▶ do-while ループ（後判定）</a>
+  <a href="#sec-for">▶ for ループ</a>
+  <a href="#sec-array">▶ 配列（1次元）</a>
+  <a href="#sec-array2">▶ 配列（2次元）</a>
+  <a href="#sec-func">▶ 関数</a>
+  <a href="#sec-ops">▶ 演算子一覧</a>
+  <a href="#sec-jpexpr">▶ 日本語比較表現（拡張）</a>
+  <a href="#sec-struct">▶ 構造型（StepBoard拡張）</a>
+  <a href="#sec-global">▶ 大域変数（StepBoard拡張）</a>
+  <a href="#sec-comments">▶ コメント</a>
+  <a href="#sec-debug">▶ デバッグ操作</a>
+  <a href="#sec-visual">▶ 🎯 トレースタブ</a>
+  <a href="#sec-errors">▶ エラーへの対処</a>
+  <a href="#sec-string">▶ 文字列型</a>
+  <a href="#sec-limits">▶ 制限事項</a>
+  <a href="#sec-hash">▶ ハッシュ法</a>
+  <a href="#sec-unsupported">▶ 未対応の機能</a>
+  <a href="#sec-changelog">▶ バージョン履歴</a>
+</div>
+<div id="content">
+<h1>StepBoard ヘルプ <span style="font-size:12px;color:#888;font-weight:400">v2.1.4</span></h1>
+
+<!-- ===== 基本的な使い方 ===== -->
+<h2 id="sec-start">基本的な使い方</h2>
+<ol class="step">
+  <li>プルダウンからサンプルを選ぶか、エディタにコードを直接入力する</li>
+  <li>「📋 コードビューを開く」ボタンを押してコードビューパネルを表示する</li>
+  <li>コードビューの「▶ 実行開始」を押すと静的チェックが行われ、問題がなければデバッグが始まる</li>
+  <li>「→ ステップ」で1行ずつ実行し、右の「変数ウォッチ」で変数の変化を確認する</li>
+  <li>コードビューの行をクリックしてブレークポイントを設定し「▶▶ 続行」で一気に実行できる</li>
+  <li>「↺ リセット」で変数・出力をクリアして最初から実行し直せる</li>
+</ol>
+
+<h3>サンプル一覧</h3>
+<table>
+  <tr><th>番号</th><th>内容</th><th>配列添字</th></tr>
+  <tr><td>0</td><td>新規（空）</td><td>—</td></tr>
+  <tr><td>1</td><td>合計（1〜n）— while ループの基本</td><td>どちらでも可</td></tr>
+  <tr><td>2</td><td>配列の最大値 — 1次元配列と比較</td><td>1始まり</td></tr>
+  <tr><td>3</td><td>1次元配列の挿入 — 関数呼び出し</td><td>1始まり</td></tr>
+  <tr><td>4</td><td>1次元配列の削除 — 関数呼び出し</td><td>1始まり</td></tr>
+  <tr><td>5</td><td>2次元配列 — 行列の合計と要素表示</td><td>1始まり</td></tr>
+  <tr><td>6</td><td>線形探索 — 配列の逐次検索</td><td>1始まり</td></tr>
+  <tr><td>7</td><td>２分木探索 — 整列配列の高速検索</td><td>1始まり</td></tr>
+  <tr><td>8</td><td>FizzBuzz — 条件分岐の複合</td><td>どちらでも可</td></tr>
+  <tr><td>9</td><td>選択ソート — 配列の並び替え</td><td>1始まり</td></tr>
+  <tr><td>10</td><td>再帰（階乗）— 再帰呼び出しの基本</td><td>どちらでも可</td></tr>
+  <tr><td>11</td><td>文字列操作 — 文字列型の各種操作</td><td>どちらでも可</td></tr>
+  <tr><td>12</td><td>ハッシュ法（オープンアドレス法）</td><td>1始まり</td></tr>
+  <tr><td>13</td><td>構造型 — 学生情報の管理</td><td>1始まり</td></tr>
+  <tr><td>14</td><td>スタック — push/pop（LIFO）</td><td>0始まり</td></tr>
+  <tr><td>15</td><td>キュー — enq/deq（FIFO・リングバッファ）</td><td>0始まり</td></tr>
+  <tr><td>16</td><td>リスト構造 — 単方向連結リスト（挿入）</td><td>0始まり</td></tr>
+  <tr><td>17</td><td>木構造 — 2分探索木の探索</td><td>1始まり</td></tr>
+  <tr><td>E</td><td>エラー例集 — 静的チェックのデモ</td><td>—</td></tr>
+</table>
+
+<h3>配列添字の設定</h3>
+<p>エディタ下部の「配列添字」ラジオボタンで、配列のインデックス開始値を切り替えられる。<strong>実行開始前に設定</strong>する。</p>
+<table>
+  <tr><th>設定</th><th>インデックス範囲</th><th>用途</th></tr>
+  <tr><td>1始まり</td><td><code>arr[1]</code>〜<code>arr[n]</code></td><td>IPA試験の標準</td></tr>
+  <tr><td><strong>0始まり</strong>（デフォルト）</td><td><code>arr[0]</code>〜<code>arr[n-1]</code></td><td>C言語・Java等と同様</td></tr>
+</table>
+<p>このスイッチが影響するのは以下の3操作のみ。個別の <code>arr[i]</code> アクセスには影響しない。</p>
+<table>
+  <tr><th>操作</th><th>1始まり</th><th>0始まり</th></tr>
+  <tr><td>一括初期化 <code>arr ← {10, 20, 30}</code></td><td><code>arr[1]=10, arr[2]=20, arr[3]=30</code></td><td><code>arr[0]=10, arr[1]=20, arr[2]=30</code></td></tr>
+  <tr><td>要素数取得 <code>arrの要素数</code></td><td>[1]から連続するキーを数える</td><td>[0]から連続するキーを数える</td></tr>
+  <tr><td>末尾追加 <code>arrの末尾に 値 を追加する</code></td><td>要素数+1番に追加</td><td>要素数番に追加</td></tr>
+</table>
+<div class="warn">⚠️ コードと設定が食い違っていても静的チェックではエラーにならない。<code>{...}</code>で初期化するコードを書く場合は設定と合わせること。</div>
+
+<h3>ファイル操作</h3>
+<ul>
+  <li><kbd>📂 開く</kbd> — ローカルのテキストファイルを読み込む（Chrome/Edge はファイル選択ダイアログ）</li>
+  <li><kbd>💾 保存</kbd> — Chrome/Edge では任意のフォルダに直接保存できる。2回目以降は同じファイルに上書き保存。Firefox/Safari はダウンロード方式</li>
+</ul>
+<h3>コードビューパネル</h3>
+<ul>
+  <li>タイトルバーをドラッグして好きな位置に移動できる</li>
+  <li>右下の「◢」をドラッグしてサイズを変更できる</li>
+  <li>「✕」で一時的に閉じられる。再度「📋 コードビューを開く」で再表示できる</li>
+  <li>ステップ間隔スライダー（0〜5秒）でステップ実行の速度を調整できる</li>
+</ul>
+
+<!-- ===== 記述ルール ===== -->
+<h2 id="sec-rules">記述ルール</h2>
+<ul>
+  <li>変数宣言はプログラムの<strong>先頭</strong>にまとめて書く</li>
+  <li>ブロック内（if・while・for の中）は必ず<strong>字下げ（インデント）</strong>する</li>
+  <li>同じブロック内の字下げ幅は統一する（スペース数は何でもよいが、混在はエラー）</li>
+  <li><code>if</code> と <code>endif</code>、<code>while</code> と <code>endwhile</code>、<code>for</code> と <code>endfor</code> は必ず対にする</li>
+  <li>半角・全角どちらの演算子も使用できる（一部は全角のみ: ≦ ≧ ≠ ＜ ＞ ＝ ＋ －）</li>
+</ul>
+
+<!-- ===== 変数宣言 ===== -->
+<h2 id="sec-decl">変数宣言</h2>
+<table>
+  <tr><th>型名</th><th>書き方</th><th>例</th></tr>
+  <tr><td>整数型</td><td><code>整数型: 変数名</code></td><td><code>整数型: i, j, n</code></td></tr>
+  <tr><td>実数型</td><td><code>実数型: 変数名</code></td><td><code>実数型: avg</code></td></tr>
+  <tr><td>文字型</td><td><code>文字型: 変数名</code></td><td><code>文字型: c</code></td></tr>
+  <tr><td>論理型</td><td><code>論理型: 変数名</code></td><td><code>論理型: found</code></td></tr>
+  <tr><td>文字列型</td><td><code>文字列型: 変数名</code></td><td><code>文字列型: s, msg</code></td></tr>
+  <tr><td>整数型配列</td><td><code>整数型の配列: 変数名</code><br>または<br><code>整数型配列: 変数名</code></td><td><code>整数型の配列: arr</code></td></tr>
+</table>
+<p>宣言と同時に初期値を設定することもできる：</p>
+<pre>整数型: n ← 10
+整数型: i, sts ← -1
+整数型配列: arr ← {1, 2, 3, 4, 5}</pre>
+
+<!-- ===== 代入 ===== -->
+<h2 id="sec-assign">代入</h2>
+<p>代入には必ず <code>←</code>（左向き矢印）を使う。</p>
+<pre>x ← 10
+x ← x + 1
+arr[i] ← 0</pre>
+<div class="warn">⚠️ <code>=</code> は代入ではなく等値比較の演算子。<code>x = 10</code> と書くとエラーになる</div>
+
+<!-- ===== 入出力 ===== -->
+<h2 id="sec-io">入出力</h2>
+<h3>表示する</h3>
+<pre>表示する(x)
+表示する("合計 = " + sum)
+表示する("score[" + i + "]=" + score[i])</pre>
+<p>文字列は <code>"..."</code> で囲む。<code>+</code> で文字列と変数を結合できる。</p>
+<h3>表示する — 書式拡張（StepBoard ローカル仕様）</h3>
+<p>Python3 の <code>print()</code> / f文字列 / <code>format()</code> に相当する書式指定が使用できる。</p>
+<table>
+  <tr><th>記法</th><th>説明</th><th>例</th></tr>
+  <tr><td><code>表示する(a, b)</code></td><td>複数引数（スペース区切り）</td><td><code>表示する(x, y)</code> → <code>3 5</code></td></tr>
+  <tr><td><code>sep="区切り"</code></td><td>引数間の区切り文字を指定</td><td><code>表示する(x, y, sep=",")</code> → <code>3,5</code></td></tr>
+  <tr><td><code>end="末尾"</code></td><td>末尾文字を指定（デフォルト改行）</td><td><code>表示する(x, end="")</code> → 改行なし</td></tr>
+  <tr><td><code>f"{変数}"</code></td><td>f文字列（変数埋め込み）</td><td><code>表示する(f"{i}番目: {x}")</code></td></tr>
+  <tr><td><code>f"{変数:.2f}"</code></td><td>小数点以下2桁</td><td><code>表示する(f"{pi:.2f}")</code> → <code>3.14</code></td></tr>
+  <tr><td><code>f"{変数:5d}"</code></td><td>幅5・右揃え整数</td><td><code>表示する(f"{n:5d}")</code> → <code>   42</code></td></tr>
+  <tr><td><code>f"{変数:0>5d}"</code></td><td>ゼロ埋め5桁</td><td><code>表示する(f"{n:0>5d}")</code> → <code>00042</code></td></tr>
+  <tr><td><code>f"{変数:&lt;10s}"</code></td><td>幅10・左揃え文字列</td><td><code>表示する(f"{name:&lt;10s}")</code></td></tr>
+  <tr><td><code>f"{変数:^10s}"</code></td><td>幅10・中央揃え</td><td><code>表示する(f"{name:^10s}")</code></td></tr>
+  <tr><td><code>f"{変数:%}"</code></td><td>パーセント表示</td><td><code>表示する(f"{rate:.1%}")</code> → <code>75.0%</code></td></tr>
+</table>
+<pre>/* 複数引数 */
+表示する(a, b, c, sep=" | ")    /* → "1 | 2 | 3" */
+
+/* f文字列で表形式出力 */
+表示する(f"{i:3d}: {score:5.1f}点")    /* →  " 1: 95.0点" */
+
+/* end="" で改行なし（ループで横並び） */
+for (i を 1 から n まで 1 ずつ増やす)
+    表示する(score[i], end=" ")
+endfor</pre>
+<div class="note">💡 <code>sep</code> と <code>end</code> はキーワード引数として末尾に記述する。<br>
+💡 書式指定子は Python3 の <a href="https://docs.python.org/ja/3/library/string.html#format-specification-mini-language" target="_blank">Format Specification Mini-Language</a> に準拠。</div>
+<h3>入力する</h3>
+<pre>/* 基本形: 変数 ← 入力する("プロンプト文字列") */
+整数型: n
+n ← 入力する("n の値を入力してください")
+
+/* 式中でも使用可 */
+整数型: x
+x ← 入力する("x = ") × 2</pre>
+<ul>
+  <li>引数に表示したい文字列を渡すと、ダイアログにその文字列が表示される</li>
+  <li>入力された値は<strong>文字列</strong>として返される。整数型変数に代入すると自動的に整数に変換される</li>
+  <li>「キャンセル」を押した場合は空文字（<code>""</code>）として扱われる</li>
+  <li>入力内容と「→ 入力値」が出力パネルにも記録される</li>
+</ul>
+
+<!-- ===== 条件分岐 ===== -->
+<h2 id="sec-if">条件分岐（if）</h2>
+<pre>if (条件式)
+    /* 真のとき実行 */
+elseif (別の条件式)
+    /* 別の条件が真のとき */
+else
+    /* それ以外 */
+endif</pre>
+<ul>
+  <li>条件式は必ず <code>( )</code> で囲む</li>
+  <li><code>elseif</code> と <code>else</code> は省略可</li>
+  <li><code>else</code> の後に <code>elseif</code> は書けない</li>
+</ul>
+
+<!-- ===== while ===== -->
+<h2 id="sec-while">繰り返し（while / 前判定）</h2>
+<pre>while (条件式)
+    /* 条件が真の間くり返す */
+endwhile</pre>
+<pre>/* 例: 1〜10の合計 */
+整数型: i, sum
+i ← 1
+sum ← 0
+while (i ≦ 10)
+    sum ← sum + i
+    i ← i + 1
+endwhile</pre>
+
+<!-- ===== do-while ===== -->
+<h2 id="sec-dowhile">繰り返し（do-while / 後判定）</h2>
+<p>ループ本体を先に実行し、後から条件を判定する。条件に関わらず<strong>必ず1回は実行される</strong>。</p>
+<pre>do
+    処理
+while (継続条件式)</pre>
+
+<ul>
+  <li><code>do</code> でループを開始し、<code>while (条件式)</code> で終端する（<code>endwhile</code> は不要）</li>
+  <li>条件式が <code>真</code> の間、本体を繰り返す</li>
+  <li>条件式が最初から <code>偽</code> でも、本体を1回は実行する</li>
+</ul>
+
+<h3>使用例</h3>
+<pre>/* 1以上の整数を入力するまで繰り返す */
+整数型: n
+do
+    n ← 入力する("1以上の整数を入力:")
+    n ← nを数値に変換する
+while (n < 1)
+表示する("入力値: " + n)</pre>
+
+<pre>/* while との比較 */
+/* 前判定: 最初から条件が偽なら1回も実行されない */
+while (条件)
+    処理
+endwhile
+
+/* 後判定: 必ず1回は実行される */
+do
+    処理
+while (条件)</pre>
+
+<div class="note">⚠️ <code>do-while</code> はIPA公式仕様（Ver.5.0）に明記されていません。StepBoardの拡張対応です。試験問題では通常の <code>while</code> が使われます。</div>
+
+<!-- ===== for ===== -->
+<h2 id="sec-for">繰り返し（for）</h2>
+<p>2つの書き方が使える：</p>
+<pre>/* 書き方① IPA標準形式 */
+for (i を 1 から n まで 1 ずつ増やす)
+    /* 処理 */
+endfor
+
+/* 書き方② カンマ区切り形式 */
+for (i: 1, n, 1)
+    /* 処理 */
+endfor</pre>
+<ul>
+  <li>「減らす」ループは <code>i を n から 1 まで 1 ずつ減らす</code> と書く</li>
+  <li>終了条件に <code>arrの要素数</code> などの式も使用可</li>
+</ul>
+
+<!-- ===== 配列 ===== -->
+<h2 id="sec-array">配列（1次元）</h2>
+<h3>宣言と初期化</h3>
+<pre>整数型の配列: arr
+arr ← {10, 20, 30, 40, 50}   /* まとめて初期化 */
+arr[1] ← 10                   /* 個別に代入 */</pre>
+
+<h3>配列添字（開始インデックス）</h3>
+<p>詳細は「基本的な使い方」の「配列添字の設定」を参照。</p>
+
+<h3>配列操作</h3>
+<table>
+  <tr><th>操作</th><th>書き方</th></tr>
+  <tr><td>要素数の取得</td><td><code>arrの要素数</code></td></tr>
+  <tr><td>末尾に追加</td><td><code>arrの末尾に 値 を追加する</code></td></tr>
+  <tr><td>要素を未定義にする</td><td><code>arr[i] ← 未定義の値</code></td></tr>
+</table>
+
+<!-- ===== 関数 ===== -->
+<h2 id="sec-func">関数の定義と呼び出し</h2>
+<h3>定義</h3>
+<pre>○戻り値の型: 関数名(型: 引数名, ...)
+    /* 処理 */
+    return 戻り値
+
+/* 戻り値なしの場合 */
+○main()
+    /* 処理 */</pre>
+
+<h3>呼び出し</h3>
+<pre>result ← 関数名(引数1, 引数2)</pre>
+
+<h3>return の書き方</h3>
+<pre>return 変数名        /* 値を返して終了 */
+return ← 変数名      /* ← あり形式も可 */
+return  -1           /* リテラル値も可 */</pre>
+
+<div class="note">💡 関数定義はコードの先頭・末尾どちらでも書ける。呼び出しより後に書いても問題ない</div>
+
+<!-- ===== 演算子 ===== -->
+<h2 id="sec-ops">演算子一覧</h2>
+<h3>算術演算子</h3>
+<table>
+  <tr><th>演算子</th><th>意味</th><th>例</th></tr>
+  <tr><td><code>+</code> または <code>＋</code></td><td>加算</td><td><code>x + 1</code></td></tr>
+  <tr><td><code>-</code> または <code>－</code></td><td>減算・単項マイナス</td><td><code>x - 1</code>、<code>-x</code></td></tr>
+  <tr><td><code>×</code></td><td>乗算</td><td><code>x × 2</code></td></tr>
+  <tr><td><code>÷</code></td><td>除算（実数）</td><td><code>x ÷ 2</code></td></tr>
+  <tr><td><code>mod</code></td><td>剰余</td><td><code>x mod 3</code></td></tr>
+  <tr><td><code>div</code></td><td>整数除算（切り捨て）</td><td><code>x div 3</code></td></tr>
+</table>
+<div class="warn">⚠️ <code>*</code>（アスタリスク）は乗算には使えない → <code>×</code> を使う<br>
+⚠️ <code>/</code>（スラッシュ）は除算には使えない → <code>÷</code> を使う</div>
+
+<h3>比較演算子</h3>
+<table>
+  <tr><th>演算子</th><th>意味</th></tr>
+  <tr><td><code>=</code> または <code>＝</code></td><td>等しい</td></tr>
+  <tr><td><code>≠</code></td><td>等しくない</td></tr>
+  <tr><td><code>≦</code> または <code>&lt;=</code></td><td>以下</td></tr>
+  <tr><td><code>≧</code> または <code>&gt;=</code></td><td>以上</td></tr>
+  <tr><td><code>＜</code> または <code>&lt;</code></td><td>より小さい</td></tr>
+  <tr><td><code>＞</code> または <code>&gt;</code></td><td>より大きい</td></tr>
+</table>
+<div class="warn">⚠️ <code>==</code> <code>!=</code> <code>&lt;&gt;</code> は使えない（仕様外）</div>
+
+<h3>論理演算子</h3>
+<table>
+  <tr><th>演算子</th><th>意味</th><th>例</th></tr>
+  <tr><td><code>and</code> または <code>∧</code></td><td>論理積（かつ）</td><td><code>x &gt; 0 and x &lt; 10</code></td></tr>
+  <tr><td><code>or</code> または <code>∨</code></td><td>論理和（または）</td><td><code>x &lt; 0 or x &gt; 100</code></td></tr>
+  <tr><td><code>not</code> または <code>〜</code></td><td>否定</td><td><code>not (x = 0)</code></td></tr>
+</table>
+<div class="warn">⚠️ <code>&amp;&amp;</code> <code>||</code> は使えない（仕様外）</div>
+
+<!-- ===== 日本語比較表現 ===== -->
+<h2 id="sec-jpexpr">日本語比較表現（StepBoard拡張）</h2>
+<p>IPA仕様の比較演算子（<code>≦</code> <code>≧</code> <code>＜</code> <code>＞</code> <code>＝</code> <code>≠</code>）の代わりに、日本語の比較表現を条件式に使用できる。</p>
+
+<div class="note">⚠️ 日本語比較表現はIPA公式仕様にはない <strong>StepBoard独自の拡張機能</strong>です。試験問題では IPA仕様の演算子を使ってください。</div>
+
+<h3>対応している表現</h3>
+<table>
+  <tr><th>日本語表現</th><th>対応する演算子</th><th>例</th></tr>
+  <tr><td><code>X が Y より小さい</code></td><td><code>X ＜ Y</code></td><td><code>i が n より小さい</code></td></tr>
+  <tr><td><code>X が Y より大きい</code></td><td><code>X ＞ Y</code></td><td><code>i が 0 より大きい</code></td></tr>
+  <tr><td><code>X が Y 以上</code></td><td><code>X ≧ Y</code></td><td><code>c[i] が 50 以上</code></td></tr>
+  <tr><td><code>X が Y 以下</code></td><td><code>X ≦ Y</code></td><td><code>n が 100 以下</code></td></tr>
+  <tr><td><code>X が Y と等しい</code></td><td><code>X ＝ Y</code></td><td><code>s が "hello" と等しい</code></td></tr>
+  <tr><td><code>X が Y でない</code></td><td><code>X ≠ Y</code></td><td><code>x が 0 でない</code></td></tr>
+  <tr><td><code>X が Y と等しくない</code></td><td><code>X ≠ Y</code></td><td><code>x が -1 と等しくない</code></td></tr>
+</table>
+
+<h3>使用例</h3>
+<pre>整数型: i, k
+整数型の配列: c ← {61, 20, 30, 75, 12, 9, 93, 52}
+k ← 0
+i ← 0
+while (iが8より小さい)
+    if (c[i]が50以上)
+        k ← k + 1
+    endif
+    i ← i + 1
+endwhile
+表示する("50以上の要素数: " + k)</pre>
+
+<div class="note">💡 <code>X が Y より小さい</code> の「が」の前後にスペースがあってもなくても認識される。配列要素（<code>c[i]が50以上</code>）や変数同士の比較（<code>iがnより小さい</code>）にも対応している。</div>
+
+<h3>and / or との組み合わせ</h3>
+<p><code>and</code>（<code>∧</code>）や <code>or</code>（<code>∨</code>）と組み合わせた複合条件式でも使用できる。</p>
+<pre>/* 複合条件式の例 */
+while (nodeが7以下 and foundが0と等しい)
+    /* 処理 */
+endwhile
+
+if (iが0より大きい and iがnより小さい)
+    /* 処理 */
+endif</pre>
+<div class="note">💡 <code>and</code>/<code>or</code> を含む式では、まず <code>and</code>/<code>or</code> で分割してから各部分に日本語比較表現を適用する。</div>
+
+<!-- ===== 構造型 ===== -->
+<h2 id="sec-struct">構造型（StepBoard拡張）</h2>
+<p>複数のデータ型をひとまとめにして一つの大きな変数として扱うデータ型。ウィネットテキスト 第10章 データ構造の記述形式に準拠。</p>
+
+<div class="note">⚠️ 構造型はIPA公式仕様（Ver.5.0）に明記されていません。StepBoardの拡張機能です。</div>
+
+<h3>宣言形式</h3>
+<pre>/* スカラー構造体 */
+構造型: a（文字列型:name, 文字列型:addr, 文字列型:tel, 整数型:age）
+
+/* 構造型の配列 */
+構造型の配列: b（文字列型:name, 文字列型:addr, 文字列型:tel, 整数型:age）</pre>
+
+<h3>メンバーアクセス（ドット記法）</h3>
+<pre>/* スカラー構造体のメンバーへの代入・参照 */
+a.name ← "山田"
+a.age ← 33
+表示する(a.name + " " + a.age)
+
+/* 構造型配列のメンバーへの代入・参照 */
+b[1].name ← "田中"
+b[1].age ← 29
+表示する(b[1].name + " " + b[1].age)</pre>
+
+<h3>使用例（学生情報）</h3>
+<pre>構造型の配列: gakusei（文字列型:studentNo, 文字列型:name, 整数型:kokugo, 整数型:sugaku, 整数型:eigo）
+整数型: i
+gakusei[1].studentNo ← "1001"
+gakusei[1].name ← "山田 一郎"
+gakusei[1].kokugo ← 52
+gakusei[1].sugaku ← 71
+gakusei[1].eigo ← 46
+表示する(gakusei[1].name + " 合計:" + (gakusei[1].kokugo + gakusei[1].sugaku + gakusei[1].eigo))</pre>
+
+<div class="note">💡 変数ウォッチでは構造体メンバーは「構造体メンバー」「構造体配列メンバー」の各セクションに分けて表示される</div>
+
+<!-- ===== 大域変数 ===== -->
+<h2 id="sec-global">大域変数（StepBoard拡張）</h2>
+<p>関数をまたいで共有したい変数を「大域変数」として宣言する。スタック・キュー・リスト構造など、複数の手続きから同じ配列を操作する場面で使う。</p>
+
+<div class="note">⚠️ 大域変数はIPA公式仕様（Ver.5.0）に明記されていません。StepBoardの拡張機能です。</div>
+
+<h3>宣言形式</h3>
+<pre>/* プレフィックス「大域:」または「大域変数:」を付けて宣言する */
+大域:整数型:top
+大域:整数型:sp ← 0              /* スカラーの初期値設定も可 */
+大域:整数型の配列:cnt
+大域:整数型の配列:queue ← {0,0,0}  /* 配列の初期値設定も可 */
+大域:構造型の配列:list{整数型:key,整数型:next}
+大域変数:整数型:counter</pre>
+
+<h3>動作</h3>
+<ul>
+  <li><code>大域:</code> / <code>大域変数:</code> で始まる宣言行は、その変数をグローバルスコープに登録する</li>
+  <li>スカラー変数・配列変数ともに宣言と同時に初期値を設定できる（<code>← 値</code> または <code>← {v1, v2, ...}</code>）</li>
+  <li>関数を呼び出すとき、大域変数の現在値を新しいスコープへ引き継ぐ</li>
+  <li>関数が終了するとき、大域変数への変更が呼び出し元のスコープへ反映される</li>
+  <li>構造型配列の大域変数は、<code>list[0].key</code> 等のメンバーも含めて引き継がれる</li>
+</ul>
+
+<h3>使用例（単方向連結リスト）</h3>
+<pre>/* 大域変数の宣言（プログラム先頭に記述） */
+大域:構造型の配列:list{整数型:key,整数型:next}
+大域:整数型:top
+
+/* 手続き: リストに挿入 */
+○insertList(整数型: val)
+    整数型: i, prev
+    /* list と top を大域変数として使用 */
+    i ← top
+    while (i ≠ -1 and list[i].key ＜ val)
+        prev ← i
+        i ← list[i].next
+    endwhile
+    /* ... 挿入処理 ... */
+
+/* メインプログラム */
+整数型: n
+top ← 0
+list[0].key ← -1
+list[0].next ← -1
+insertList(30)
+insertList(10)
+insertList(20)</pre>
+
+<div class="note">💡 大域変数を使うと、手続き間でデータ構造（配列・ポインタ等）を引数なしで共有できる。サンプル16（リスト構造）で実際の使用例を確認できる。</div>
+
+<!-- ===== コメント ===== -->
+<h2 id="sec-comments">コメント</h2>
+<pre>/* これはコメントです */
+x ← 10  /* 行末コメントも可 */
+x ← 10  //* こちらの形式も可 *//</pre>
+<p>コメント内に <code>*</code> や <code>/</code> が含まれていても演算子エラーにはならない。</p>
+
+<!-- ===== デバッグ操作 ===== -->
+<h2 id="sec-debug">デバッグ操作</h2>
+<table>
+  <tr><th>操作</th><th>場所</th><th>説明</th></tr>
+  <tr><td>📋 コードビューを開く</td><td>エディタ下</td><td>コードビューパネルを表示する</td></tr>
+  <tr><td>▶ 実行開始</td><td>コードビュー</td><td>静的チェックを行い、問題がなければデバッグを開始する</td></tr>
+  <tr><td>→ ステップ</td><td>コードビュー</td><td>1行実行して一時停止する</td></tr>
+  <tr><td>▶▶ 続行</td><td>コードビュー</td><td>次のブレークポイントまで、またはプログラム終了まで実行する</td></tr>
+  <tr><td>↺ リセット</td><td>コードビュー</td><td>変数・出力をクリアして待機状態に戻す（コードビューは閉じない）</td></tr>
+  <tr><td>行クリック</td><td>コードビュー</td><td>ブレークポイントの設定・解除（赤丸で表示、その行で停止）</td></tr>
+  <tr><td>⏱ ステップ間隔</td><td>エディタ下</td><td>0〜5秒のスライダーでステップ速度を調整</td></tr>
+</table>
+<h3>変数ウォッチパネル</h3>
+<ul>
+  <li>ステップ実行中に変化した変数は<span style="color:#854f0b;font-weight:bold">黄色</span>でハイライト表示される</li>
+  <li>整数型・実数型・文字型・論理型を自動判別して表示する</li>
+  <li>論理型の値は <code>真</code> / <code>偽</code> で表示される</li>
+</ul>
+
+<!-- ===== トレースタブ ===== -->
+<h2 id="sec-visual">🎯 トレースタブ</h2>
+<p>右ペインの「<strong>🎯 トレース</strong>」タブを開くと、ステップ実行に連動して変数・配列・構造体の内容がリアルタイムで可視化される。プロジェクタでの講義や、データ構造の動きを直感的に理解したいときに活用できる。</p>
+
+<h3>表示内容</h3>
+<table>
+  <tr><th>種類</th><th>アイコン</th><th>表示形式</th></tr>
+  <tr><td>スカラー変数</td><td>📦</td><td>変数名と値のボックスが横に並ぶ</td></tr>
+  <tr><td>1次元配列</td><td>📋</td><td>インデックス番号付きのセルが横に並ぶ</td></tr>
+  <tr><td>2次元配列</td><td>🗂</td><td>行・列番号付きのグリッド（表）で表示</td></tr>
+  <tr><td>構造体（スカラー）</td><td>🏗</td><td>フィールド名付きのセルが横に並ぶ</td></tr>
+  <tr><td>構造体配列</td><td>🏗</td><td>行=インデックス・列=フィールドのグリッドで表示</td></tr>
+</table>
+
+<h3>ハイライトアニメーション</h3>
+<ul>
+  <li>ステップ実行のたびに値が変化したセル・変数が<strong>黄色</strong>でハイライトされる</li>
+  <li>約0.6秒後に元の白色に戻る</li>
+  <li>プロジェクタでの視認性を考慮した配色（白背景・濃い文字・黄色ハイライト）</li>
+</ul>
+
+<h3>表示タイミング</h3>
+<ul>
+  <li>「→ ステップ」: 1ステップごとに即時更新</li>
+  <li>「▶▶ 続行」（ステップ間隔 = 0秒）: 実行完了後に一括更新</li>
+  <li>「▶▶ 続行」（ステップ間隔 &gt; 0秒）: 毎ステップごとに更新（アニメーションが見える）</li>
+</ul>
+
+<div class="note">💡 配列・構造体の動きをアニメーションで見せたい場合は、ステップ間隔スライダーを <strong>0.5〜1秒</strong> に設定して「▶▶ 続行」を押すと、セルが埋まっていく様子が分かりやすく表示される。</div>
+
+<!-- ===== エラー ===== -->
+<h2 id="sec-errors">エラーへの対処</h2>
+<h3>静的チェックエラー（実行開始時）</h3>
+<ul>
+  <li>エラーのある行が<span style="color:#a32d2d;font-weight:bold">赤く</span>ハイライトされ、出力欄にエラー内容が表示される</li>
+  <li>複数のエラーがある場合はすべてまとめて表示される</li>
+  <li>エラーを修正してから再度「▶ 実行開始」を押す</li>
+</ul>
+<h3>よくあるエラーと対処法</h3>
+<table>
+  <tr><th>エラーメッセージ</th><th>原因と対処</th></tr>
+  <tr><td>endwhile がない / endfor がない</td><td>対応する <code>endwhile</code> または <code>endfor</code> を追加する</td></tr>
+  <tr><td>インデントエラー</td><td>ブロック内の字下げ幅を統一する</td></tr>
+  <tr><td>仕様外の演算子</td><td><code>*</code>→<code>×</code>、<code>/</code>→<code>÷</code>、<code>==</code>→<code>=</code> に直す</td></tr>
+  <tr><td>認識できない文</td><td>IPA疑似言語にない命令（for文の書き方の誤りなど）を確認する</td></tr>
+  <tr><td>変数宣言が実行文より後</td><td>すべての変数宣言をプログラム先頭にまとめる</td></tr>
+  <tr><td>無限ループを検出</td><td>ループの終了条件や変数の更新を見直す</td></tr>
+</table>
+
+<!-- ===== 2次元配列 ===== -->
+<h2 id="sec-array2">配列（2次元）</h2>
+<p>IPA疑似言語では2次元配列をサポートしている。要素番号は <strong>行番号, 列番号</strong> の順にカンマで区切って指定する。</p>
+
+<h3>宣言と初期化</h3>
+<pre>/* 宣言（1次元配列と同じ形式） */
+整数型の配列: matrix
+
+/* 一括初期化: 内側の {} が1行分 */
+matrix ← {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}
+
+/* 個別代入 */
+matrix[1, 1] ← 10   /* 1行1列目 */
+matrix[2, 3] ← 20   /* 2行3列目 */</pre>
+
+<h3>要素アクセス</h3>
+<pre>/* 参照 */
+x ← matrix[i, j]
+
+/* 代入 */
+matrix[i, j] ← x + 1
+
+/* 未定義の値 */
+matrix[i, j] ← 未定義の値</pre>
+
+<h3>行数・列数の取得（StepBoard拡張）</h3>
+<div class="note">⚠️ <code>の行数</code> と <code>の列数</code> はIPA公式仕様にはない <strong>StepBoard独自の拡張機能</strong>です。試験問題では行数・列数を別変数で与える形式が一般的です。</div>
+<pre>整数型: rows, cols
+rows ← matrixの行数   /* 行数（= ユニークな行インデックスの個数）を取得 */
+cols ← matrixの列数   /* 列数（= ユニークな列インデックスの個数）を取得 */</pre>
+<div class="note">💡 <code>の行数</code> と <code>の列数</code> は配列添字の設定（0始まり/1始まり）に関わらず、実際に格納されているユニークな行・列の個数を返す。要素数として使用できる。<br>
+例: <code>matrix ← {{1,2,3},{4,5,6}}</code>（0始まり）→ <code>matrix[0,0]〜matrix[1,2]</code> に格納<br>
+→ <code>matrixの行数</code> = 2、<code>matrixの列数</code> = 3</div>
+<p>試験対策として行数・列数を明示する場合は以下の書き方を推奨：</p>
+<pre>整数型: ROWS, COLS
+ROWS ← 3
+COLS ← 3
+for (i を 1 から ROWS まで 1 ずつ増やす)
+    for (j を 1 から COLS まで 1 ずつ増やす)
+        /* 処理 */
+    endfor
+endfor</pre>
+
+<h3>2重ループでの全要素処理</h3>
+<pre>整数型の配列: matrix
+整数型: i, j, sum
+matrix ← {{1,2,3},{4,5,6},{7,8,9}}
+sum ← 0
+for (i を 1 から matrixの行数 まで 1 ずつ増やす)
+    for (j を 1 から matrixの列数 まで 1 ずつ増やす)
+        sum ← sum + matrix[i,j]
+    endfor
+endfor
+表示する("合計: " + sum)   /* 45 */</pre>
+
+<div class="note">💡 <strong>配列添字ラジオボタンの効果</strong><br>
+「配列添字」の設定は2次元配列の一括初期化 <code>{{...}}</code> にも影響する。<br>
+1始まり設定: <code>matrix[1,1]</code>〜<code>matrix[行数,列数]</code><br>
+0始まり設定: <code>matrix[0,0]</code>〜<code>matrix[行数-1,列数-1]</code></div>
+
+<div class="note">💡 変数ウォッチでは2次元配列の要素は「配列要素（2次元）」セクションに分けて表示される</div>
+
+<!-- ===== 文字列型 ===== -->
+<h2 id="sec-string">文字列型</h2>
+<h3>宣言</h3>
+<pre>文字列型: s, msg
+文字型: c          /* 1文字を扱う場合 */</pre>
+
+<h3>文字列操作一覧</h3>
+<table>
+  <tr><th>操作</th><th>書き方</th><th>例・結果</th></tr>
+  <tr><td>文字数取得</td><td><code>変数の文字数</code></td><td><code>"hello"の文字数</code> → 5</td></tr>
+  <tr><td>1文字取り出し</td><td><code>変数のI文字目</code>（1始まり）</td><td><code>sの1文字目</code> → 先頭文字</td></tr>
+  <tr><td>部分文字列</td><td><code>変数のI文字目からJ文字取り出す</code></td><td><code>sの2文字目から3文字取り出す</code></td></tr>
+  <tr><td>文字列結合</td><td><code>変数 + 変数</code> または <code>"文字列"</code></td><td><code>s + " World"</code></td></tr>
+  <tr><td>数値→文字列</td><td><code>変数を文字列に変換する</code></td><td><code>42を文字列に変換する</code> → "42"</td></tr>
+  <tr><td>文字列→数値</td><td><code>変数を数値に変換する</code></td><td><code>"123"を数値に変換する</code> → 123</td></tr>
+</table>
+
+<h3>文字列比較</h3>
+<pre>if (s ＝ "hello")         /* 等しい */
+if (s ≠ "world")          /* 等しくない */
+if (s ＜ t)               /* 辞書順で s が t より前 */</pre>
+
+<h3>使用例</h3>
+<pre>文字列型: s, sub
+整数型: n, i
+s ← "Hello"
+n ← sの文字数          /* n = 5 */
+表示する(sの1文字目)    /* "H" */
+sub ← sの2文字目から4文字取り出す   /* "ello" */
+表示する(sub)</pre>
+
+<div class="note">💡 文字列型変数に数値を代入した場合は自動的に文字列に変換される。逆に整数型変数に文字列を代入すると数値として解釈される（変換できない場合は 0）</div>
+
+<!-- ===== 制限事項 ===== -->
+<h2 id="sec-limits">制限事項・注意事項</h2>
+<ul>
+  <li><strong>break 文</strong>: IPA公式仕様外だが、このデバッガーでは拡張機能として動作する</li>
+  <li><strong>do-while</strong>: ✓ 対応。詳細は「繰り返し（do-while）」セクション参照</li>
+  <li><strong>switch</strong> 文: 未対応。<code>if</code> / <code>elseif</code> / <code>else</code> で代替する</li>
+  <li><strong>多次元配列</strong>: 未対応。1次元配列のみ使用できる</li>
+  <li><strong>文字列型変数</strong>: <code>文字列型</code> として宣言可。文字数取得・部分文字列・数値変換などの操作に対応。詳細は「文字列型」セクション参照</li>
+  <li><strong>入力（キーボード）</strong>: 未対応。変数の初期値は宣言時または代入で設定する</li>
+  <li><strong>ステップ実行と関数</strong>: 文レベルの関数呼び出し（<code>result ← func()</code>）はステップで関数内に入れる。式中の関数呼び出し（<code>x × func(n)</code>）は一括実行される</li>
+  <li><strong>再帰の深さ</strong>: 深い再帰はブラウザのスタック制限に達する場合がある</li>
+    <li><strong>配列添字の設定</strong>: <code>{...}</code>での一括初期化・要素数取得・末尾追加の3操作に影響する。個別の <code>arr[i]</code> アクセスには影響しない。詳細はヘルプの「配列」セクション参照</li>
+
+</ul>
+
+<!-- ===== バージョン履歴 ===== -->
+<h2 id="sec-changelog">バージョン履歴</h2>
+<table>
+  <tr><th>バージョン</th><th>主な変更内容</th></tr>
+  <tr><td><strong>v2.1.4</strong></td><td>
+    <code>表示する()</code> に書式拡張を追加（ローカル仕様）：複数引数・<code>sep</code>/<code>end</code> キーワード引数・f文字列（<code>f"{x:.2f}"</code>）・桁揃え（幅・精度・埋め文字・左右中央揃え・パーセント表示）
+  </td></tr>
+  <tr><td>v2.1.3</td><td>
+    行末インラインコメント（<code>/* … */</code>）付きの大域配列宣言で <code>globalVars</code> 登録が失敗し変数ウォッチに表示されない問題を修正、
+    <code>整数型</code> 関数の戻り値を配列追加操作（<code>の末尾に…を追加する</code>）で使用したとき小数になる問題を修正（<code>÷</code> は実数除算のため <code>Math.trunc</code> を適用）
+  </td></tr>
+  <tr><td>v2.1.2</td><td>
+    大域変数（<code>大域:</code> / <code>大域変数:</code> 宣言）を実装、
+    サンプル s16（リスト構造）で大域変数を使用した挿入アルゴリズムに対応、
+    <code>startDebug</code> で宣言行がスキップされ変数初期化されない問題を修正
+  </td></tr>
+  <tr><td>v2.1</td><td>
+    構造型（レコード型）対応（<code>構造型:</code> 宣言・ドット記法）、
+    サンプル s13〜s17 追加（構造型・スタック・キュー・リスト構造・木構造）、
+    🎯 トレースタブに構造体・構造体配列の表示を追加、
+    日本語比較表現を <code>and</code>/<code>or</code> との複合条件に対応、
+    複数行ブロックコメント・関数後メイン処理のインデントチェック修正
+  </td></tr>
+  <tr><td>v2.0</td><td>
+    トレースタブ追加、do-while（後判定ループ）対応、2次元配列対応（<code>matrix[i,j]</code>）、
+    日本語比較表現対応、エラーメッセージに行番号付加、
+    関数から配列を返すときの arrayBase 対応修正
+  </td></tr>
+</table>
+
+<!-- ===== ハッシュ法 ===== -->
+<h2 id="sec-hash">ハッシュ法</h2>
+<p>ハッシュ法はデータをハッシュ関数で変換して得たインデックスに直接格納・探索する方法。平均的に1回の比較で目的のデータに到達できる。</p>
+
+<h3>オープンアドレス法（線形探索法）</h3>
+<p>衝突（同じインデックスになるデータが複数ある）したとき、次の空きスロットを順番に探して格納する方法。</p>
+<pre>/* ハッシュ関数の例（1始まりインデックス） */
+h ← (val mod SIZE) + 1
+
+/* 衝突時に次のスロットへ */
+h ← (h mod SIZE) + 1</pre>
+
+<table>
+  <tr><th>操作</th><th>平均計算量</th><th>最悪計算量</th></tr>
+  <tr><td>格納（insert）</td><td>O(1)</td><td>O(n)（表が満杯に近いとき）</td></tr>
+  <tr><td>探索（search）</td><td>O(1)</td><td>O(n)</td></tr>
+</table>
+
+<div class="note">💡 <strong>ハッシュ表のサイズは素数にすること</strong>を推奨。衝突が分散しやすくなる<br>
+💡 <strong>負荷率（格納数÷表サイズ）は0.7以下</strong>を目安にするとパフォーマンスが安定する</div>
+
+<h3>チェイン法</h3>
+<p>衝突したデータを連結リスト（チェイン）でつないで同じスロットに複数格納する方法。配列と <code>next</code> ポインタ配列を組み合わせて疑似的に実装できる。</p>
+<pre>/* 複数配列でチェインを模擬 */
+整数型の配列: table   /* 各スロットの値 */
+整数型の配列: next    /* 次ノードのインデックス（-1=末尾） */
+整数型の配列: head    /* 各ハッシュ値の先頭インデックス */</pre>
+<p>基本情報技術者試験では主に科目Aの概念問題として出題され、科目Bの疑似言語実装問題としてはオープンアドレス法が中心。</p>
+
+<h3>線形探索との違い</h3>
+<table>
+  <tr><th></th><th>線形探索法</th><th>ハッシュ法（オープンアドレス）</th></tr>
+  <tr><td>格納方法</td><td>配列に順番通り</td><td>ハッシュ関数で位置を計算</td></tr>
+  <tr><td>探索方法</td><td>先頭から順番に比較</td><td>ハッシュ値の位置を直接参照</td></tr>
+  <tr><td>平均比較回数</td><td>n÷2回</td><td>ほぼ1回</td></tr>
+  <tr><td>前提条件</td><td>なし</td><td>ハッシュ表サイズを事前に確保</td></tr>
+</table>
+
+<!-- ===== 未対応の機能 ===== -->
+<h2 id="sec-unsupported">未対応の機能・アルゴリズム・データ構造</h2>
+<p>このデバッガーが現時点で対応していない主な機能を以下に示す。授業で扱う際の参考にしてください。</p>
+
+<h3>制御構文</h3>
+<table>
+  <tr><th>機能</th><th>代替手段</th></tr>
+  <tr><td>do-while（後判定ループ）</td><td>✓ 対応（「繰り返し（do-while）」セクション参照）</td></tr>
+  <tr><td>switch / case 文</td><td>if / elseif / else で代替</td></tr>
+  <tr><td>continue（ループ継続）</td><td>if で処理をスキップして代替</td></tr>
+  <tr><td>goto 文</td><td>構造化プログラミングの観点から不使用を推奨</td></tr>
+</table>
+
+<h3>データ構造</h3>
+<table>
+  <tr><th>データ構造</th><th>状況</th></tr>
+  <tr><td>2次元配列</td><td>✓ 対応（<code>matrix[i,j]</code> 形式・サンプルあり）</td></tr>
+  <tr><td>3次元以上の配列</td><td>未対応</td></tr>
+  <tr><td>do-while（後判定ループ）</td><td>✓ 対応（下記「繰り返し」セクション参照）</td></tr>
+  <tr><td>レコード型（構造体）</td><td>✓ 対応（<code>構造型:</code> 宣言・ドット記法。サンプル13参照）</td></tr>
+  <tr><td>スタック（push/pop）</td><td>✓ 対応（配列＋整数型変数で実装。サンプル14参照）</td></tr>
+  <tr><td>キュー（enqueue/dequeue）</td><td>✓ 対応（配列＋整数型変数で実装。サンプル15参照）</td></tr>
+  <tr><td>連結リスト</td><td>✓ 対応（構造型配列で実装。サンプル16参照）</td></tr>
+  <tr><td>木構造</td><td>✓ 対応（配列の添字で親子関係を表現。サンプル17参照）</td></tr>
+  <tr><td>グラフ構造</td><td>未対応</td></tr>
+</table>
+
+<h3>アルゴリズム</h3>
+<table>
+  <tr><th>アルゴリズム</th><th>状況</th></tr>
+  <tr><td>線形探索・二分探索</td><td>✓ 対応（サンプルあり）</td></tr>
+  <tr><td>バブルソート・選択ソート・挿入ソート</td><td>✓ 対応（選択ソートサンプルあり）</td></tr>
+  <tr><td>クイックソート・マージソート</td><td>△ 再帰で記述可能だが多次元配列が使えないため制限あり</td></tr>
+  <tr><td>ハッシュ法（オープンアドレス法）</td><td>✓ 対応（サンプルあり）</td></tr>
+  <tr><td>ハッシュ法（チェイン法）</td><td>△ 複数配列で模擬実装は可能</td></tr>
+  <tr><td>木の探索（2分探索木）</td><td>✓ 対応（サンプル17参照）</td></tr>
+  <tr><td>深さ優先・幅優先探索</td><td>△ スタック・キューを使った基本的な実装は可能</td></tr>
+  <tr><td>動的計画法</td><td>△ 配列を使った基本的な実装は可能</td></tr>
+</table>
+
+<h3>その他</h3>
+<table>
+  <tr><th>機能</th><th>状況</th></tr>
+  <tr><td>乱数生成</td><td>未対応</td></tr>
+  <tr><td>ファイル入出力</td><td>未対応（入出力は 入力する / 表示する のみ）</td></tr>
+  <tr><td>例外処理（try/catch）</td><td>未対応</td></tr>
+  <tr><td>クラス・オブジェクト指向</td><td>未対応</td></tr>
+  <tr><td>型変換（キャスト）</td><td>△ を数値に変換する / を文字列に変換する で対応</td></tr>
+  <tr><td>ビット演算</td><td>未対応</td></tr>
+</table>
+
+<div class="note">💡 上記の未対応機能については、授業・試験での疑似言語記述はできますが、このデバッガーでの実行確認はできません。今後のバージョンアップで順次対応予定です。</div>
+
+<p style="margin-top:28px;font-size:12px;color:#aaa;text-align:center">
+  StepBoard v2.1.2 &nbsp;|&nbsp;
+  IPA「基本情報技術者試験」科目B 疑似言語仕様 Ver.5.0 準拠（一部拡張）
+</p>
+</div>
+</body>
+</html>`
+}
+
+
+// 初期化
+loadSample("s1")
+updateLineNos()
+</script>
+</body>
+</html>

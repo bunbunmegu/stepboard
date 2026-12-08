@@ -1,0 +1,54 @@
+name: Build StepBoard.html
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'js/**'
+      - 'css/**'
+      - 'template.html'
+      - 'build.py'
+  workflow_dispatch:  # 手動実行も可能
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v4
+
+      - name: Node.js をセットアップ（構文チェック用）
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Python をセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: ビルド実行
+        run: python3 build.py
+
+      - name: 生成された StepBoard.html を確認
+        run: |
+          echo "ファイルサイズ: $(wc -c < StepBoard.html) bytes"
+          echo "行数: $(wc -l < StepBoard.html) 行"
+
+      - name: GitHub Release を作成してアップロード
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: StepBoard.html
+          body: |
+            ## 配布用単一ファイル版
+            `StepBoard.html` をダウンロードしてブラウザで直接開くだけで動作します。
+            インストール不要・サーバー不要。
+
+      - name: StepBoard.html をアーティファクトとして保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: StepBoard-html
+          path: StepBoard.html
+          retention-days: 30

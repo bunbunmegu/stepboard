@@ -1,0 +1,244 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36" version="29.6.6">
+  <diagram id="ODkSk22nEb5VID1it_2r" name="ページ-1">
+    <mxGraphModel dx="2194" dy="1346" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t1" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=20;fontStyle=1;" value="StepBoard v2.1 — アーキテクチャ構成図" vertex="1">
+          <mxGeometry height="40" width="900" x="600" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="col-files-label" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=14;fontStyle=1;" value="📁 ファイル構成" vertex="1">
+          <mxGeometry height="30" width="300" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="f-html" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;" value="template.html&#xa;HTML骨格" vertex="1">
+          <mxGeometry height="40" width="140" x="40" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="f-css" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="css/style.css" vertex="1">
+          <mxGeometry height="40" width="140" x="200" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="f-main" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;" value="js/main.js" vertex="1">
+          <mxGeometry height="40" width="140" x="40" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="f-interp" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=12;fontStyle=1;" value="js/interpreter.js" vertex="1">
+          <mxGeometry height="40" width="140" x="200" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="f-ui" parent="1" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;fontStyle=1;" value="js/ui.js" vertex="1">
+          <mxGeometry height="40" width="140" x="40" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="f-helpjs" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="js/help.js" vertex="1">
+          <mxGeometry height="40" width="140" x="200" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="f-samples" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" value="js/samples.js&#xa;サンプル s0〜s17" vertex="1">
+          <mxGeometry height="45" width="140" x="120" y="295" as="geometry" />
+        </mxCell>
+        <mxCell id="f-helphtml" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="help.html" vertex="1">
+          <mxGeometry height="40" width="140" x="200" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="e-helpjs-html" edge="1" parent="1" source="f-helpjs" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#333333;strokeWidth=3;fontSize=12;fontStyle=1;" target="f-helphtml">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="flow-bg" parent="1" style="swimlane;startSize=30;fillColor=#f5f5f5;strokeColor=#666;fontSize=13;fontStyle=1;" value="📋 処理フロー" vertex="1">
+          <mxGeometry height="420" width="360" x="30" y="530" as="geometry" />
+        </mxCell>
+        <mxCell id="fl1" parent="flow-bg" style="rounded=1;fillColor=#ffffff;strokeColor=#ccc;fontSize=11;align=left;" value="① エディタでコードを入力" vertex="1">
+          <mxGeometry height="30" width="320" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="fl2" parent="flow-bg" style="rounded=1;fillColor=#ffffff;strokeColor=#ccc;fontSize=11;align=left;" value="② 「コードビューを開く」でパネル表示" vertex="1">
+          <mxGeometry height="30" width="320" x="20" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="fl3" parent="flow-bg" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;align=left;fontStyle=1;" value="③ 「▶ 実行開始」を押す" vertex="1">
+          <mxGeometry height="30" width="320" x="20" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="fl3a" parent="flow-bg" style="rounded=1;fillColor=#fff3e0;strokeColor=#d6b656;fontSize=11;align=left;" value="scanFunctions() — 関数定義スキャン" vertex="1">
+          <mxGeometry height="25" width="300" x="40" y="163" as="geometry" />
+        </mxCell>
+        <mxCell id="fl3b" parent="flow-bg" style="rounded=1;fillColor=#fff3e0;strokeColor=#d6b656;fontSize=11;align=left;" value="staticValidate() — 静的チェック" vertex="1">
+          <mxGeometry height="25" width="300" x="40" y="196" as="geometry" />
+        </mxCell>
+        <mxCell id="fl3c" parent="flow-bg" style="rounded=1;fillColor=#fff3e0;strokeColor=#d6b656;fontSize=11;align=left;" value="findNextExec() — 最初の実行行へ" vertex="1">
+          <mxGeometry height="25" width="300" x="40" y="229" as="geometry" />
+        </mxCell>
+        <mxCell id="fl4" parent="flow-bg" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;fontStyle=1;" value="④ 「→ ステップ」または「▶▶ 続行」" vertex="1">
+          <mxGeometry height="30" width="320" x="20" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="fl4a" parent="flow-bg" style="rounded=1;fillColor=#ede0f0;strokeColor=#9673a6;fontSize=11;align=left;" value="executeStep() — 1行実行" vertex="1">
+          <mxGeometry height="25" width="300" x="40" y="303" as="geometry" />
+        </mxCell>
+        <mxCell id="fl4b" parent="flow-bg" style="rounded=1;fillColor=#ede0f0;strokeColor=#9673a6;fontSize=11;align=left;" value="evalExpr() — 式評価" vertex="1">
+          <mxGeometry height="25" width="280" x="60" y="333" as="geometry" />
+        </mxCell>
+        <mxCell id="fl4c" parent="flow-bg" style="rounded=1;fillColor=#ede0f0;strokeColor=#9673a6;fontSize=11;align=left;" value="renderVars() / renderVisual()（🎯）/ renderCode()" vertex="1">
+          <mxGeometry height="25" width="300" x="40" y="365" as="geometry" />
+        </mxCell>
+        <mxCell id="g-main" parent="1" style="swimlane;startSize=35;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;" value="js/main.js — メイン制御" vertex="1">
+          <mxGeometry height="500" width="380" x="460" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="SAMPLES参照 — js/samples.jsで定義&#xa;（s0〜s17, serr）" vertex="1">
+          <mxGeometry height="45" width="350" x="15" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="m2" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="グローバル変数（window.*で全JSから共有）&#xa;lines / pc / vars / varTypes / functions&#xa;loopStack / ifStack / callStack&#xa;breakpoints / arrayBase（デフォルト: 0）&#xa;declaredVars / pendingReturn / fileHandle" vertex="1">
+          <mxGeometry height="75" width="350" x="15" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="loadSample() — サンプル読み込み" vertex="1">
+          <mxGeometry height="35" width="350" x="15" y="185" as="geometry" />
+        </mxCell>
+        <mxCell id="m4" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="fileOpen() / fileSave() / fileLoaded()&#xa;File System Access API / DLフォールバック" vertex="1">
+          <mxGeometry height="45" width="350" x="15" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="m5" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="openCodeWin() — フローティングコードビュー生成&#xa;ドラッグ移動・右下ハンドルでリサイズ対応" vertex="1">
+          <mxGeometry height="45" width="350" x="15" y="285" as="geometry" />
+        </mxCell>
+        <mxCell id="m6" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="openHelp() — help.htmlを別ウィンドウで開く" vertex="1">
+          <mxGeometry height="35" width="350" x="15" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="m7" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="setArrayBase() — 配列添字切り替え（0 / 1）" vertex="1">
+          <mxGeometry height="35" width="350" x="15" y="385" as="geometry" />
+        </mxCell>
+        <mxCell id="m8" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="resetDebug() — 実行状態を全クリア" vertex="1">
+          <mxGeometry height="35" width="350" x="15" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="m9" parent="g-main" style="rounded=1;fillColor=#eaf4e8;strokeColor=#82b366;fontSize=11;" value="リサイズ処理 — 左右ドラッグ / 縦ドラッグ" vertex="1">
+          <mxGeometry height="35" width="350" x="15" y="455" as="geometry" />
+        </mxCell>
+        <mxCell id="g-interp" parent="1" style="swimlane;startSize=35;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" value="js/interpreter.js — インタープリタ" vertex="1">
+          <mxGeometry height="620" width="380" x="460" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="g-static" parent="g-interp" style="swimlane;startSize=28;fillColor=#fff3e0;strokeColor=#d6b656;fontSize=11;fontStyle=1;" value="静的チェック" vertex="1">
+          <mxGeometry height="120" width="350" x="15" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="i-sv" parent="g-static" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="staticValidate()&#xa;ブロック対応・仕様外キーワード・代入左辺&#xa;宣言位置・コメント除去後(tClean)で判定" vertex="1">
+          <mxGeometry height="50" width="330" x="10" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="i-iv" parent="g-static" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="indentValidate() — インデント整合チェック&#xa;funcフレームのインデント0で自動終了対応" vertex="1">
+          <mxGeometry height="28" width="330" x="10" y="88" as="geometry" />
+        </mxCell>
+        <mxCell id="g-exec" parent="g-interp" style="swimlane;startSize=28;fillColor=#fff3e0;strokeColor=#d6b656;fontSize=11;fontStyle=1;" value="ステップ実行" vertex="1">
+          <mxGeometry height="250" width="350" x="15" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="i-scan" parent="g-exec" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="scanFunctions()&#xa;○行を走査して関数定義登録&#xa;全角コロン・日本語関数名対応" vertex="1">
+          <mxGeometry height="50" width="330" x="10" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="i-ex" parent="g-exec" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="executeStep()&#xa;1行実行（宣言/代入/制御/do-while&#xa;2次元配列/手続き呼び出し等）&#xa;構造体メンバー代入（a.name / b[i].key）&#xa;複数行コメントスキップ対応" vertex="1">
+          <mxGeometry height="50" width="330" x="10" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="i-sync" parent="g-exec" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="executeSyncStep() — 式中関数呼び出し用同期実行" vertex="1">
+          <mxGeometry height="30" width="330" x="10" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="i-push" parent="g-exec" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="pushCallFrame()&#xa;関数呼び出し・スコープ切替&#xa;配列引数コピー・戻り値をarrayBase基準で展開" vertex="1">
+          <mxGeometry height="50" width="330" x="10" y="186" as="geometry" />
+        </mxCell>
+        <mxCell id="g-eval" parent="g-interp" style="swimlane;startSize=28;fillColor=#fff3e0;strokeColor=#d6b656;fontSize=11;fontStyle=1;" value="式評価" vertex="1">
+          <mxGeometry height="165" width="350" x="15" y="445" as="geometry" />
+        </mxCell>
+        <mxCell id="i-eval" parent="g-eval" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="evalExpr()&#xa;① 日本語比較表現（and/orなし式のみ先行評価）&#xa;② 算術/比較/論理/文字列/配列アクセス&#xa;③ 1次元arr[i]・2次元arr[i,j]&#xa;④ 構造体メンバー参照（a.name / b[i].key）&#xa;行数・列数（ユニーク個数）&#xa;日本語比較表現（Xが Yより小さい 等）" vertex="1">
+          <mxGeometry height="80" width="330" x="10" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="i-match" parent="g-eval" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=11;" value="matchFuncCall() / splitArgs() — 関数呼び出し検出・引数分割" vertex="1">
+          <mxGeometry height="30" width="330" x="10" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="g-ui" parent="1" style="swimlane;startSize=35;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;fontStyle=1;" value="js/ui.js — UI描画・実行制御" vertex="1">
+          <mxGeometry height="740" width="380" x="970" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="g-sc" parent="g-ui" style="swimlane;startSize=28;fillColor=#ede0f0;strokeColor=#9673a6;fontSize=11;fontStyle=1;" value="ステップ実行制御" vertex="1">
+          <mxGeometry height="310" width="350" x="15" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="u-step" parent="g-sc" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="stepNext()&#xa;1ステップ実行・delay対応" vertex="1">
+          <mxGeometry height="40" width="330" x="10" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="u-cont" parent="g-sc" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="continueRun()&#xa;delay=0: 同期ループ→完了後に一括UI更新&#xa;delay&gt;0: setTimeoutで逐次実行・毎ステップ更新&#xa;ブレークポイント判定は実行前&#xa;50,000ステップ超で無限ループエラー" vertex="1">
+          <mxGeometry height="90" width="330" x="10" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="u-fin" parent="g-sc" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="finish() / fatalError()&#xa;正常終了 / エラー終了&#xa;エラーには行番号・コード内容を付加" vertex="1">
+          <mxGeometry height="55" width="330" x="10" y="178" as="geometry" />
+        </mxCell>
+        <mxCell id="u-add" parent="g-sc" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="addOutput() — 出力バッファ追加" vertex="1">
+          <mxGeometry height="30" width="330" x="10" y="241" as="geometry" />
+        </mxCell>
+        <mxCell id="u-bp" parent="g-sc" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="toggleBp() / getStepDelay()" vertex="1">
+          <mxGeometry height="25" width="330" x="10" y="279" as="geometry" />
+        </mxCell>
+        <mxCell id="g-render" parent="g-ui" style="swimlane;startSize=28;fillColor=#ede0f0;strokeColor=#9673a6;fontSize=11;fontStyle=1;" value="描画" vertex="1">
+          <mxGeometry height="355" width="350" x="15" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="u-vars" parent="g-render" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="renderVars()&#xa;変数ウォッチ描画&#xa;関数実行中: 引数 / ローカル変数を分離表示&#xa;変化した変数を黄色ハイライト" vertex="1">
+          <mxGeometry height="70" width="330" x="10" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="u-visual" parent="g-render" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="renderVisual()&#xa;🎯 トレースタブ描画&#xa;📦 スカラー変数 / 📋 1次元配列 / 🗂 2次元配列&#xa;🏗 構造体 / 🏗 構造体配列（行=index・列=field）&#xa;変化セル黄色アニメーション（0.6秒）元配列: 行列グリッド&#xa;変化セルを黄色アニメーション（0.6秒）&#xa;プロジェクタ向け白背景・濃文字・太字" vertex="1">
+          <mxGeometry height="110" width="330" x="10" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="u-code" parent="g-render" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="renderCode()&#xa;コードビューパネル描画&#xa;現在行を青ハイライト・ブレークポイントを赤丸表示" vertex="1">
+          <mxGeometry height="55" width="330" x="10" y="228" as="geometry" />
+        </mxCell>
+        <mxCell id="u-out" parent="g-render" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="renderOutput() — 出力パネル描画" vertex="1">
+          <mxGeometry height="30" width="330" x="10" y="291" as="geometry" />
+        </mxCell>
+        <mxCell id="u-tab" parent="g-render" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="switchTab() — 変数ウォッチ ↔ 🎯 トレース タブ切り替え" vertex="1">
+          <mxGeometry height="20" width="330" x="10" y="328" as="geometry" />
+        </mxCell>
+        <mxCell id="g-state" parent="1" style="swimlane;startSize=35;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;" value="🗄 インタープリタ状態（グローバル変数）" vertex="1">
+          <mxGeometry height="540" width="380" x="1690" y="480" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="lines[] — ソースコード行配列" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="pc — プログラムカウンタ（0始まり）" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="vars{} — 変数値ストア&#xa;スカラー: vars[x]&#xa;1次元: vars[arr[1]]・2次元: vars[arr[1,2]]&#xa;構造体: vars[a.name]・構造体配列: vars[b[1].key]" vertex="1">
+          <mxGeometry height="75" width="350" x="15" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="varTypes{} — 変数型ストア" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="functions{} — 関数定義レジストリ&#xa;startLine / params / retType" vertex="1">
+          <mxGeometry height="45" width="350" x="15" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="callStack[] — 呼び出しフレーム&#xa;savedVars / savedLoopStack" vertex="1">
+          <mxGeometry height="45" width="350" x="15" y="305" as="geometry" />
+        </mxCell>
+        <mxCell id="s7" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="loopStack[] — while / for / doフレーム" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="s8" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="ifStack[] — 条件フレーム" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="s9" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="breakpoints — BPインデックス集合" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="s10" parent="g-state" style="rounded=1;fillColor=#e8f4fd;strokeColor=#6c8ebf;fontSize=11;" value="arrayBase — 0 or 1（デフォルト: 0）" vertex="1">
+          <mxGeometry height="30" width="350" x="15" y="482" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="g-main" style="edgeStyle=orthogonalEdgeStyle;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;strokeColor=#333333;strokeWidth=3;fontSize=12;fontStyle=1;" value="グローバル変数を共有">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1490" y="230" />
+              <mxPoint x="1490" y="650" />
+            </Array>
+            <mxPoint x="1690" y="650" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="g-interp" style="edgeStyle=orthogonalEdgeStyle;;exitX=1;exitY=0.5;exitDx=0;exitDy=0;strokeColor=#333333;strokeWidth=3;fontSize=12;fontStyle=1;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="g-state" value="読み書き">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="920" />
+              <mxPoint x="900" y="1300" />
+              <mxPoint x="1785" y="1300" />
+            </Array>
+            <mxPoint x="2110" y="1080" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="g-ui" style="edgeStyle=orthogonalEdgeStyle;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;strokeColor=#333333;strokeWidth=3;fontSize=12;fontStyle=1;" value="読み書き">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="710" />
+            </Array>
+            <mxPoint x="1690" y="710" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="g-interp" style="edgeStyle=orthogonalEdgeStyle;;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.1;entryDx=0;entryDy=0;strokeColor=#333333;strokeWidth=3;fontSize=12;fontStyle=1;" target="g-ui" value="3.実行開始">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
